@@ -42,7 +42,7 @@ def test_invalid_schema_rejected(tmp_path):
     bad.write_text(
         """
 database:
-  path: data/riyhua.db
+  path: data/riyhua.duckdb
 tables:
   - name: 1bad
     columns: []

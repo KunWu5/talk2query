@@ -81,7 +81,7 @@ def selftest() -> Dict:
             "sql": sql,
             "row_count": len(rows),
             "rows": rows,
-            "summary": f"后端自检完成：SQL 校验通过，SQLite 返回 {len(rows)} 行。",
+            "summary": f"后端自检完成：SQL 校验通过，DuckDB 返回 {len(rows)} 行。",
         }
     except Exception as exc:
         log_query("后端自检", sql, "error", error=str(exc))

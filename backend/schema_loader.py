@@ -28,7 +28,7 @@ def allowed_tables() -> set[str]:
 
 
 def db_path() -> Path:
-    rel = get_schema().get("database", {}).get("path", "data/riyhua.db")
+    rel = get_schema().get("database", {}).get("path", "data/riyhua.duckdb")
     return ROOT / rel
 
 

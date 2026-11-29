@@ -11,6 +11,8 @@ env/
 
 # 运行时生成 / 业务数据（仓库不包含数据）
 data/
+*.duckdb
+*.duckdb.wal
 .pytest_cache/
 
 # 编辑器 / 系统

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""生成完全虚构的演示数据，并构建 SQLite。
+"""生成完全虚构的演示数据，并构建 DuckDB。
 
 仓库不包含业务数据。首次运行或 Docker 构建时执行：
     python backend/make_demo_data.py
 
 生成：
     data/riyhua_sample.xlsx
-    data/riyhua.db
+    data/riyhua.duckdb
 """
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ def main() -> None:
     out_dir = args.out_dir if args.out_dir.is_absolute() else ROOT / args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     xlsx = out_dir / "riyhua_sample.xlsx"
-    db = out_dir / "riyhua.db"
+    db = out_dir / "riyhua.duckdb"
 
     sales, products = make_rows(args.rows)
     wb = Workbook()

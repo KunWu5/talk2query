@@ -1,9 +1,9 @@
 # 语询 Talk2Query schema 配置
 # 换一张表时，主要修改本文件：tables / relationships / metrics / rules / templates
-# 然后用 backend/build_db.py 重新生成 SQLite 数据库。
+# 然后用 backend/build_db.py 重新生成 DuckDB 数据库。
 
 database:
-  path: data/riyhua.db
+  path: data/riyhua.duckdb
 
 tables:
   - name: sales_orders
@@ -98,7 +98,7 @@ templates:
       SELECT "所在地市" AS 地市, SUM("金额") AS 销售额 FROM sales_orders GROUP BY "所在地市" ORDER BY 销售额 DESC LIMIT 10
   - pattern: "商品.*(订单数|订单量|销量|卖了多少单|订单数量)"
     sql: |-
-      SELECT p."商品名称" AS 商品名称, p."商品小类" AS 商品小类, COUNT(DISTINCT s."订单编码") AS 订单数 FROM sales_orders s JOIN products p ON s."商品编号" = p."商品编号" GROUP BY p."商品名称", p."商品小类" ORDER BY 订单数 DESC LIMIT 10
+      SELECT p."商品名称" AS 商品名称, p."商品小类" AS 商品小类, COUNT(DISTINCT s."订单编码") AS 订单数 FROM sales_orders s JOIN products p ON s."商品编号" = p."商品编号" GROUP BY p."商品名称", p."商品小类" ORDER BY 订单数 DESC, p."商品名称" ASC LIMIT 10
   - pattern: "商品.*(销售额|排行|top|卖得好)|(销售额|销量).*(商品|产品)"
     sql: |-
       SELECT p."商品名称" AS 商品名称, p."商品小类" AS 商品小类, p."商品大类" AS 商品大类, SUM(s."金额") AS 销售额 FROM sales_orders s JOIN products p ON s."商品编号" = p."商品编号" GROUP BY p."商品名称", p."商品小类", p."商品大类" ORDER BY 销售额 DESC LIMIT 10

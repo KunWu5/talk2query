@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 import sys
 from collections import defaultdict
+from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -28,6 +30,10 @@ def normalize_rows(rows):
         for k, v in r.items():
             if isinstance(v, float):
                 cleaned[k] = round(v, 2)
+            elif isinstance(v, Decimal):
+                cleaned[k] = round(float(v), 2)
+            elif isinstance(v, (date, datetime)):
+                cleaned[k] = v.isoformat()
             else:
                 cleaned[k] = v
         out.append(json.dumps(cleaned, ensure_ascii=False, sort_keys=True))

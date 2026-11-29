@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""按 backend/schema.yaml 从 Excel 生成 SQLite 数据库。
+"""按 backend/schema.yaml 从 Excel 生成 DuckDB 数据库。
 
 用法（项目根目录执行）：
     python backend/build_db.py
@@ -14,11 +14,11 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import sqlite3
 import sys
 from datetime import date, datetime
 from pathlib import Path
 
+import duckdb
 import yaml
 from openpyxl import load_workbook
 
@@ -30,15 +30,21 @@ from backend.schema_validate import SchemaValidationError, validate_schema  # no
 TYPE_MAP = {
     "text": "TEXT",
     "string": "TEXT",
-    "number": "REAL",
-    "float": "REAL",
-    "integer": "INTEGER",
-    "int": "INTEGER",
-    "date": "TEXT",
+    "number": "DOUBLE",
+    "float": "DOUBLE",
+    "integer": "BIGINT",
+    "int": "BIGINT",
+    "date": "DATE",
 }
 
 
 def normalize(v, typ: str):
+    if typ in ("date",):
+        if isinstance(v, datetime):
+            return v.date()
+        if isinstance(v, date):
+            return v
+        return None if v in (None, "") else str(v).strip()
     if isinstance(v, (datetime, date)):
         return v.strftime("%Y-%m-%d")
     if typ in ("number", "float"):
@@ -66,10 +72,11 @@ def load_schema(path: Path):
 
 def build(schema: dict, out_path: Path, mask_pii: bool = False):
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    if out_path.exists():
-        out_path.unlink()
+    for p in (out_path, Path(str(out_path) + ".wal")):
+        if p.exists():
+            p.unlink()
 
-    con = sqlite3.connect(out_path)
+    con = duckdb.connect(str(out_path))
     try:
         for table in schema.get("tables", []):
             name = table["name"]
@@ -127,6 +134,6 @@ if __name__ == "__main__":
         raise SystemExit(str(exc))
 
     schema = load_schema(args.schema)
-    rel = schema.get("database", {}).get("path", "data/riyhua.db")
+    rel = schema.get("database", {}).get("path", "data/riyhua.duckdb")
     out = args.out or (ROOT / rel)
     build(schema, out, args.mask_pii)

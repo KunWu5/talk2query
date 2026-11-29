@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import re
-import sqlite3
 from pathlib import Path
 from typing import Dict, List
+
+import duckdb
 
 from .schema_loader import ROOT, get_schema
 
@@ -136,21 +137,25 @@ def _validate_db(cfg: Dict) -> List[str]:
         return errors
     db_file = ROOT / rel
     if not db_file.exists():
-        return [f"数据库不存在：{db_file}，请先运行 python backend/build_db.py"]
-    con = sqlite3.connect(f"file:{db_file}?mode=ro", uri=True)
+        return [f"数据库不存在：{db_file}，请先运行 python backend/make_demo_data.py 或 build_db.py"]
+    try:
+        con = duckdb.connect(str(db_file), read_only=True)
+    except Exception as exc:
+        return [f"无法打开 DuckDB 数据库：{db_file}，{exc}"]
     try:
         for table in cfg.get("tables") or []:
             name = table.get("name")
-            actual = {
-                r[1] for r in con.execute(f'PRAGMA table_info("{name}")').fetchall()
-            }
-            if not actual:
+            try:
+                actual = {r[0] for r in con.execute(f'DESCRIBE "{name}"').fetchall()}
+            except Exception:
                 errors.append(f"数据库缺少表：{name}")
                 continue
             expected = {c["name"] for c in table.get("columns") or []}
             missing = expected - actual
             if missing:
                 errors.append(f"数据库表 {name} 缺少字段：{sorted(missing)}")
+    except Exception as exc:
+        errors.append(f"读取数据库表结构失败：{exc}")
     finally:
         con.close()
     return errors

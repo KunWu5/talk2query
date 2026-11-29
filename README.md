@@ -5,7 +5,7 @@
 
 ![CI](https://github.com/KunWu5/talk2query/actions/workflows/ci.yml/badge.svg)
 
-一个完整的 **前端 → FastAPI → SQLite** 自然语言问数项目。用户输入问题后，后端依次完成：
+一个完整的 **前端 → FastAPI → DuckDB** 自然语言问数项目。用户输入问题后，后端依次完成：
 
 ```text
 自然语言问题
@@ -13,7 +13,7 @@
   → 拼接提示词
   → LLM 生成 SQL
   → AST 级只读校验
-  → SQLite 执行
+  → DuckDB 执行
   → 结果表格 + 自然语言总结
 ```
 
@@ -21,11 +21,11 @@
 
 ## 功能
 
-- **全栈链路**：浏览器 → FastAPI `/api/ask` → SQLite → 结果返回
+- **全栈链路**：浏览器 → FastAPI `/api/ask` → DuckDB → 结果返回
 - **Schema 驱动**：换表只改 `backend/schema.yaml`，不改 Python 代码
 - **RAG 检索**：BM25 粗排 + 标题/类型/关键词重排
 - **SQL 安全**：`sqlglot` AST 校验、表白名单、只读执行、超时与行数限制
-- **查询审计**：每次请求记录问题、SQL、状态、行数和错误
+- **查询审计**：每次请求记录问题、SQL、状态、行数和错误（审计日志使用独立 SQLite 文件）
 - **失败分析面板**：`/dashboard` 展示成功率、失败原因和最近查询
 - **评测**：60 题自然语言问题 + 标准 SQL，统计生成准确率
 - **测试与 CI**：pytest + GitHub Actions
@@ -52,10 +52,10 @@ talk2query/
 │   ├── schema_loader.py       # 读取 schema，生成提示词与知识库
 │   ├── schema_validate.py     # 启动时校验 schema
 │   ├── make_demo_data.py      # 生成完全虚构的演示数据
-│   ├── build_db.py            # 按 schema 从 Excel 生成 SQLite
+│   ├── build_db.py            # 按 schema 从 Excel 生成 DuckDB
 │   ├── knowledge.py           # BM25 + 重排检索
 │   ├── sql_guard.py           # sqlglot AST 只读校验
-│   ├── executor.py            # SQLite 只读执行
+│   ├── executor.py            # DuckDB 只读执行
 │   ├── audit.py               # 查询审计日志与统计
 │   ├── llm_adapter.py         # 规则版 / OpenAI 兼容适配器
 │   ├── dashboard.html         # 查询日志与失败分析
@@ -64,7 +64,7 @@ talk2query/
 │   └── tests/                 # pytest 单测 + 换表 fixture
 └── data/                      # 本地数据目录（不提交到 Git）
     ├── riyhua_sample.xlsx     # make_demo_data.py 生成的演示数据
-    └── riyhua.db              # 由演示数据生成的 SQLite
+    └── riyhua.duckdb         # 由演示数据生成的 DuckDB
 ```
 
 ## 快速开始
@@ -80,7 +80,7 @@ uvicorn backend.main:app --reload --port 8000
 打开 <http://localhost:8000>：
 
 - 页面由 FastAPI 直接托管
-- 点击「后端自检」可在不调用模型的情况下验证 SQL 校验与 SQLite 执行
+- 点击「后端自检」可在不调用模型的情况下验证 SQL 校验与 DuckDB 执行
 - 日志分析页：<http://localhost:8000/dashboard>
 
 默认使用 `RuleBasedAdapter`，无需 API Key。接入自己的模型：
@@ -167,7 +167,7 @@ curl -X POST http://localhost:8000/api/ask \
 - 字段类型是否支持
 - `relationships` 引用的表和字段是否存在
 - `templates` 的正则是否能编译、SQL 是否能解析、是否只访问白名单表
-- SQLite 数据库是否存在，表和字段是否匹配
+- DuckDB 数据库是否存在，表和字段是否匹配
 
 配置有误会直接启动失败，并给出具体错误位置。
 
@@ -226,8 +226,8 @@ SQL 生成后不会直接执行，必须通过 `backend/sql_guard.py`：
 - 禁止 `INSERT/UPDATE/DELETE/DROP/CREATE` 等写操作
 - 禁止访问外部文件（`read_csv` 等）
 - 只允许访问 schema 中声明的白名单表
-- SQLite 只读连接 + `PRAGMA query_only`
-- 查询超时和最大返回行数限制
+- DuckDB 只读连接
+- 查询超时中断和最大返回行数限制
 
 > 当前 `/api/ask` 和 `/dashboard` 没有鉴权，适合本地演示。公网部署请加 API Key、限流和反向代理鉴权。
 

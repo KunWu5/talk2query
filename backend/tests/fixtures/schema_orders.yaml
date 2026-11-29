@@ -1,6 +1,6 @@
 # 用于验证「换一张表」的最小 schema：一张电商订单表
 database:
-  path: backend/tests/fixtures/orders_test.db
+  path: backend/tests/fixtures/orders_test.duckdb
 
 tables:
   - name: orders
