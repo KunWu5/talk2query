@@ -188,6 +188,9 @@ SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app -
 
 仓库附带一份可直接使用的 Olist 巴西电商 schema，但**不包含数据**。
 
+> 数据来源：Olist Brazilian E-Commerce Public Dataset，遵循 CC BY-NC-SA 4.0。  
+> 数据不随仓库分发，请自行下载并遵守原数据集许可。
+
 数据包含：
 
 - 99,441 个订单
