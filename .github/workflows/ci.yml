@@ -26,6 +26,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
 
+      - name: Generate synthetic demo data
+        run: python backend/make_demo_data.py
+
       - name: Run unit tests
         run: pytest -q backend/tests
 
