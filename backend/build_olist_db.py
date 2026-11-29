@@ -2,7 +2,7 @@
 r"""从 Olist archive.zip 构建 DuckDB 数据库。
 
 用法：
-    python backend/build_olist_db.py --zip "C:\Users\吴坤\Desktop\数据集\archive.zip"
+    python backend/build_olist_db.py --zip "data/archive.zip"
 
 生成：
     data/olist.duckdb

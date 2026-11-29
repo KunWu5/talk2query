@@ -1,6 +1,6 @@
 # Olist 巴西电商数据集 schema 配置
 # 数据来源：archive.zip 中的 9 个 CSV
-# 建库：python backend/build_olist_db.py --zip "C:\Users\吴坤\Desktop\数据集\archive.zip"
+# 建库：python backend/build_olist_db.py --zip "data/archive.zip"
 # 启动：SCHEMA_PATH=backend/schema_olist.yaml uvicorn backend.main:app --port 8000
 
 database:

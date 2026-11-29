@@ -198,8 +198,10 @@ SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app -
 
 ### 1. 构建 DuckDB
 
+把 `archive.zip` 放到 `data/archive.zip`，然后：
+
 ```bash
-python backend/build_olist_db.py --zip "C:\Users\吴坤\Desktop\数据集\archive.zip"
+python backend/build_olist_db.py --zip "data/archive.zip"
 ```
 
 生成：
