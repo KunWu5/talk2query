@@ -9,18 +9,14 @@ env/
 .env
 .env.local
 
-# 运行时生成
-data/query_audit.db
+# 运行时生成 / 业务数据（仓库不包含数据）
+data/
 .pytest_cache/
 
 # 编辑器 / 系统
 .DS_Store
 Thumbs.db
 *.swp
-
-# 原始数据（仓库只保留脱敏抽样数据）
-data/riyhua.xlsx
-data/*.bak
 
 # 日志
 *.log

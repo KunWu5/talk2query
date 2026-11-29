@@ -5,7 +5,7 @@ __pycache__
 *.pyc
 backend/tests
 backend/eval
-data/query_audit.db
+data/
 .env
 .env.local
 README.md

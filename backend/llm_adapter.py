@@ -52,14 +52,14 @@ class OpenAICompatibleAdapter:
     def __init__(self) -> None:
         import httpx  # 延迟导入，规则版无需该依赖
         self.base_url = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-        self.api_key = os.getenv("LLM_API_KEY", "")
+        self.credential = os.getenv("LLM_API_KEY", "")
         self.model = os.getenv("LLM_MODEL", "gpt-4o-mini")
         self.client = httpx.Client(timeout=60)
 
     def _chat(self, system: str, user: str, temperature: float = 0.2) -> str:
         resp = self.client.post(
             f"{self.base_url}/chat/completions",
-            headers={"Authorization": f"Bearer {self.api_key}"},
+            headers={"Authorization": f"Bearer {self.credential}"},
             json={
                 "model": self.model,
                 "messages": [{"role": "system", "content": system},

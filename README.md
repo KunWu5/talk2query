@@ -51,6 +51,7 @@ talk2query/
 │   ├── schema.yaml            # 表/字段/指标/规则/SQL 模板配置
 │   ├── schema_loader.py       # 读取 schema，生成提示词与知识库
 │   ├── schema_validate.py     # 启动时校验 schema
+│   ├── make_demo_data.py      # 生成完全虚构的演示数据
 │   ├── build_db.py            # 按 schema 从 Excel 生成 SQLite
 │   ├── knowledge.py           # BM25 + 重排检索
 │   ├── sql_guard.py           # sqlglot AST 只读校验
@@ -61,10 +62,9 @@ talk2query/
 │   ├── requirements.txt
 │   ├── eval/                  # 60 题评测集与准确率脚本
 │   └── tests/                 # pytest 单测 + 换表 fixture
-└── data/
-    ├── riyhua_sample.xlsx     # 脱敏抽样数据
-    ├── riyhua.db              # SQLite 数据库
-    └── schema.sql             # 建表语句参考
+└── data/                      # 本地数据目录（不提交到 Git）
+    ├── riyhua_sample.xlsx     # make_demo_data.py 生成的演示数据
+    └── riyhua.db              # 由演示数据生成的 SQLite
 ```
 
 ## 快速开始
@@ -73,6 +73,7 @@ talk2query/
 
 ```bash
 pip install -r backend/requirements.txt
+python backend/make_demo_data.py
 uvicorn backend.main:app --reload --port 8000
 ```
 
@@ -108,6 +109,7 @@ export LLM_API_KEY=sk-你的key
 docker compose up --build
 ```
 
+镜像构建时会自动生成演示数据，不需要提前准备 Excel。  
 打开 <http://localhost:8000>。
 
 需要接入模型时，复制 `.env.example` 为 `.env`，填入 `LLM_PROVIDER=openai` 和对应配置，再重新启动 Compose。
@@ -182,13 +184,23 @@ SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app -
 
 ## 数据说明
 
-- 原始数据：日化销售订单明细（31,452 行）+ 商品信息表（122 行）
-- 仓库数据：等距抽样 2,000 行订单，客户编码和订单编码已替换为 `CUSTxxxxx` / `ORDxxxxxx`
-- 重新生成数据库：
+- **仓库不包含任何业务数据**
+- 首次运行生成 2,000 行完全虚构的演示数据：
+
+  ```bash
+  python backend/make_demo_data.py
+  ```
+
+- 使用自己的数据：
+  1. 修改 `backend/schema.yaml` 里的 `source.file` / `source.sheet`
+  2. 把 Excel 放到对应路径
+  3. 运行：
 
   ```bash
   python backend/build_db.py
   ```
+
+- `data/` 已在 `.gitignore` 中，不会被提交。
 
 ## 指标口径
 

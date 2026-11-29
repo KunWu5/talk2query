@@ -16,7 +16,9 @@ RUN pip install --no-cache-dir --index-url ${PIP_INDEX_URL} --timeout 60 --retri
 COPY backend /app/backend
 COPY src /app/src
 COPY index.html /app/index.html
-COPY data /app/data
+
+# 仓库不包含业务数据，构建时生成合成演示数据
+RUN mkdir -p /app/data && python backend/make_demo_data.py
 
 EXPOSE 8000
 
