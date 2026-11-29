@@ -3,6 +3,8 @@
 > LLM 驱动的自然语言查询工作台  
 > Talk in natural language. Query with LLM.
 
+![CI](https://github.com/KunWu5/talk2query/actions/workflows/ci.yml/badge.svg)
+
 一个完整的 **前端 → FastAPI → SQLite** 自然语言问数项目。用户输入问题后，后端依次完成：
 
 ```text
@@ -32,7 +34,7 @@
 ## 目录结构
 
 ```text
-text2sql-workbench-github/
+talk2query/
 ├── .github/workflows/ci.yml   # GitHub Actions：pytest + 评测
 ├── Dockerfile
 ├── docker-compose.yml
