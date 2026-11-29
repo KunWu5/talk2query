@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>语询 Talk2Query · LLM 驱动的自然语言查询工作台</title>
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <header>
+    <div><h1>语询 Talk2Query</h1><span class="sub">LLM 驱动的自然语言查询工作台</span></div>
+    <div class="top-actions">
+      <a class="top-link" href="/dashboard" target="_blank">日志分析</a>
+      <span id="backendStatus" class="status">后端连接中…</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="sidebar">
+      <div class="card">
+        <h2>链路状态</h2>
+        <ul class="steps" id="steps">
+          <li data-step="0"><span class="dot"></span><span>自然语言输入</span></li>
+          <li data-step="1"><span class="dot"></span><span>后端 RAG 检索</span></li>
+          <li data-step="2"><span class="dot"></span><span>拼接提示词</span></li>
+          <li data-step="3"><span class="dot"></span><span>LLM 生成 SQL</span></li>
+          <li data-step="4"><span class="dot"></span><span>SQL 校验</span></li>
+          <li data-step="5"><span class="dot"></span><span>SQLite 执行</span></li>
+          <li data-step="6"><span class="dot"></span><span>结果 + 自然语言总结</span></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>后端概况</h2>
+        <div class="pad meta" id="dataMeta">正在连接 FastAPI…</div>
+      </div>
+      <div class="card">
+        <h2>说明</h2>
+        <div class="pad meta">
+          换表：修改 <code>schema.yaml</code>
+        </div>
+      </div>
+    </div>
+
+    <div class="card main-card">
+      <h2>提问</h2>
+      <div class="pad">
+        <div class="askbar">
+          <textarea id="question" placeholder="例如：按区域统计销售额，从高到低排列"></textarea>
+          <div class="ask-actions">
+            <button id="askBtn" class="primary">提问</button>
+            <button id="selfTestBtn" title="不调用模型，直接执行一条后端自检 SQL">后端自检</button>
+          </div>
+        </div>
+        <div class="examples" id="examples"></div>
+        <div id="messages"></div>
+        <div class="block">
+          <div class="block-title"><span>① RAG 检索到的资料</span><span id="ragCount" class="pill">0</span></div>
+          <div id="rag"></div>
+        </div>
+        <div class="block">
+          <div class="block-title"><span>② 生成的 SQL</span><button id="copySql" style="padding:3px 8px;font-size:11px">复制</button></div>
+          <pre id="sqlBox" class="hidden"></pre>
+        </div>
+        <div class="block">
+          <div class="block-title"><span>③ 查询结果</span><span id="rowCount" class="pill">0 行</span></div>
+          <div class="tablewrap"><table id="resultTable"><thead></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card summary-card">
+      <h2>结果解读</h2>
+      <div class="pad">
+        <div class="summary-kicker">结论</div>
+        <div class="summary-lead" id="summaryLead">提问后自动生成关键结论。</div>
+
+        <div class="summary-section-title">关键数据</div>
+        <div class="summary-highlights" id="summaryHighlights">
+          <div class="summary-placeholder">暂无数据</div>
+        </div>
+
+        <div class="summary-section-title">模型解读</div>
+        <div class="summary-notes" id="summaryNotes">连接模型后，这里会显示更自然的业务解读。</div>
+      </div>
+      <div class="summary-note">总结由模型生成，数字以左侧结果表为准。</div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

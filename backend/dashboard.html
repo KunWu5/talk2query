@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>语询 Talk2Query · 查询日志分析</title>
+  <style>
+    body{font:17px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;margin:0;background:#f6f7fb;color:#111827;min-height:100vh}
+    header{background:#111827;color:#fff;padding:22px 32px;font-size:22px;font-weight:600}
+    main{max-width:1600px;margin:0 auto;padding:30px}
+    .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-bottom:26px}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+    .card .num{font-size:40px;font-weight:700;margin-top:8px;font-variant-numeric:tabular-nums}
+    .card .label{color:#6b7280;font-size:15px}
+    h2{font-size:20px;margin:30px 0 13px}
+    table{border-collapse:collapse;width:100%;background:#fff;border:1px solid #e5e7eb;font-size:15px}
+    table.recent{table-layout:fixed}
+    table.recent th:nth-child(1){width:170px}
+    table.recent th:nth-child(2){width:260px}
+    table.recent th:nth-child(3){width:100px}
+    table.recent th:nth-child(4){width:80px}
+    th,td{padding:14px 16px;border-bottom:1px solid #eef0f3;text-align:left;vertical-align:top}
+    th{background:#f9fafb;color:#374151;font-size:14px}
+    .ok{color:#059669}.err{color:#dc2626}
+    code{background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:13px;word-break:break-all}
+    .empty{color:#9ca3af;padding:26px;text-align:center;background:#fff;border:1px solid #e5e7eb}
+    @media (max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}main{padding:18px}}
+  </style>
+</head>
+<body>
+<header>语询 Talk2Query · 查询日志与失败分析</header>
+<main>
+  <div class="cards">
+    <div class="card"><div class="label">总请求</div><div class="num" id="statTotal">-</div></div>
+    <div class="card"><div class="label">成功</div><div class="num ok" id="statSuccess">-</div></div>
+    <div class="card"><div class="label">失败</div><div class="num err" id="statFailed">-</div></div>
+    <div class="card"><div class="label">成功率</div><div class="num" id="statRate">-</div></div>
+  </div>
+
+  <h2>失败原因分布</h2>
+  <table><thead><tr><th>错误</th><th>次数</th></tr></thead><tbody id="errorBody"></tbody></table>
+
+  <h2>最近查询</h2>
+  <table class="recent">
+    <thead><tr><th>时间</th><th>问题</th><th>状态</th><th>行数</th><th>SQL / 错误</th></tr></thead>
+    <tbody id="recentBody"></tbody>
+  </table>
+</main>
+<script>
+function cell(v){const td=document.createElement('td');td.textContent=v??'';return td;}
+async function load(){
+  const data = await (await fetch('/api/logs?limit=50')).json();
+  document.getElementById('statTotal').textContent=data.total;
+  document.getElementById('statSuccess').textContent=data.success;
+  document.getElementById('statFailed').textContent=data.failed;
+  document.getElementById('statRate').textContent=(data.success_rate*100).toFixed(1)+'%';
+
+  const eb=document.getElementById('errorBody'); eb.innerHTML='';
+  if(!data.top_errors.length){eb.innerHTML='<tr><td colspan="2" class="empty">暂无失败记录</td></tr>';}
+  data.top_errors.forEach(e=>{const tr=document.createElement('tr');tr.appendChild(cell(e.error));tr.appendChild(cell(e.count));eb.appendChild(tr);});
+
+  const rb=document.getElementById('recentBody'); rb.innerHTML='';
+  data.recent.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.appendChild(cell(r.ts));
+    tr.appendChild(cell(r.question));
+    const st=cell(r.status); st.className=r.status==='success'?'ok':'err'; tr.appendChild(st);
+    tr.appendChild(cell(r.rows));
+    const detail=cell(r.status==='success'?r.sql:r.error); tr.appendChild(detail);
+    rb.appendChild(tr);
+  });
+}
+load().catch(e=>{document.body.insertAdjacentHTML('beforeend','<p style="color:red;padding:20px">加载失败：'+e.message+'</p>');});
+setInterval(load, 10000);
+</script>
+</body>
+</html>

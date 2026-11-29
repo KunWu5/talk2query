@@ -1,0 +1,62 @@
+# 用于验证「换一张表」的最小 schema：一张电商订单表
+database:
+  path: backend/tests/fixtures/orders_test.db
+
+tables:
+  - name: orders
+    label: 电商订单表
+    description: 电商订单明细，一行代表一个订单。
+    source:
+      file: backend/tests/fixtures/orders_test.xlsx
+      sheet: 订单表
+    columns:
+      - {name: 订单编号, type: text, pii: true}
+      - {name: 客户编号, type: text, pii: true}
+      - {name: 品类, type: text}
+      - {name: 渠道, type: text}
+      - {name: 下单日期, type: text}
+      - {name: 数量, type: integer}
+      - {name: 单价, type: number}
+      - {name: 金额, type: number}
+
+relationships: []
+
+metrics:
+  - name: 销售额
+    description: 销售额 = SUM(金额)。
+    sql: SUM(金额)
+  - name: 订单数
+    description: 订单数 = COUNT(DISTINCT 订单编号)。
+    sql: COUNT(DISTINCT 订单编号)
+  - name: 客单价
+    description: 客单价 = SUM(金额) / COUNT(DISTINCT 订单编号)。
+    sql: SUM(金额) / COUNT(DISTINCT 订单编号)
+
+examples:
+  - 按品类统计销售额，从高到低排列
+  - 各渠道的销售额是多少
+  - 2024年每月销售额
+
+rules:
+  - title: 品类口径
+    text: 品类只有「数码」「家居」「服饰」三类，不需要做值映射。
+
+templates:
+  - pattern: "客单价|平均每笔"
+    sql: |-
+      SELECT SUM("金额") / COUNT(DISTINCT "订单编号") AS 客单价 FROM orders
+  - pattern: "月"
+    sql: |-
+      SELECT SUBSTR("下单日期",1,7) AS 月份, SUM("金额") AS 销售额 FROM orders GROUP BY 月份 ORDER BY 月份
+  - pattern: "渠道"
+    sql: |-
+      SELECT "渠道" AS 渠道, SUM("金额") AS 销售额 FROM orders GROUP BY "渠道" ORDER BY 销售额 DESC
+  - pattern: "品类|分类|销售额"
+    sql: |-
+      SELECT "品类" AS 品类, SUM("金额") AS 销售额 FROM orders GROUP BY "品类" ORDER BY 销售额 DESC
+  - pattern: "订单数|订单量"
+    sql: |-
+      SELECT COUNT(DISTINCT "订单编号") AS 订单数 FROM orders
+  - pattern: ".*"
+    sql: |-
+      SELECT "品类" AS 品类, SUM("金额") AS 销售额 FROM orders GROUP BY "品类" ORDER BY 销售额 DESC

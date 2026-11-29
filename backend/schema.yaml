@@ -1,0 +1,113 @@
+# 语询 Talk2Query schema 配置
+# 换一张表时，主要修改本文件：tables / relationships / metrics / rules / templates
+# 然后用 backend/build_db.py 重新生成 SQLite 数据库。
+
+database:
+  path: data/riyhua.db
+
+tables:
+  - name: sales_orders
+    label: 销售订单表
+    description: 订单明细事实表，一行代表一个订单中的一个商品。
+    source:
+      file: data/riyhua_sample.xlsx
+      sheet: 销售订单表
+    columns:
+      - {name: 订单编码, type: text, pii: true}
+      - {name: 订单日期, type: text}
+      - {name: 客户编码, type: text, pii: true}
+      - {name: 所在区域, type: text}
+      - {name: 所在省份, type: text}
+      - {name: 所在地市, type: text}
+      - {name: 商品编号, type: text}
+      - {name: 订购数量, type: number}
+      - {name: 订购单价, type: number}
+      - {name: 金额, type: number}
+
+  - name: products
+    label: 商品信息表
+    description: 商品维度表，通过商品编号与订单表关联。
+    source:
+      file: data/riyhua_sample.xlsx
+      sheet: 商品信息表
+    columns:
+      - {name: 商品编号, type: text}
+      - {name: 商品名称, type: text}
+      - {name: 商品小类, type: text}
+      - {name: 商品大类, type: text}
+      - {name: 销售单价, type: number}
+
+relationships:
+  - sales_orders.商品编号 = products.商品编号
+
+metrics:
+  - name: 销售额
+    description: 销售额（GMV）= SUM(金额)，不要用订购单价直接求和。
+    sql: SUM(s.金额)
+  - name: 订单数
+    description: 订单数 = COUNT(DISTINCT 订单编码)，订单表是明细行，不能直接 COUNT(*)。
+    sql: COUNT(DISTINCT s.订单编码)
+  - name: 客户数
+    description: 客户数 = COUNT(DISTINCT 客户编码)。
+    sql: COUNT(DISTINCT s.客户编码)
+  - name: 销量
+    description: 销量 = SUM(订购数量)。
+    sql: SUM(s.订购数量)
+  - name: 客单价
+    description: 客单价 = SUM(金额) / COUNT(DISTINCT 订单编码)。
+    sql: SUM(s.金额) / COUNT(DISTINCT s.订单编码)
+
+examples:
+  - 按区域统计销售额，从高到低排列
+  - 各省份的销售额和订单数 TOP 10
+  - 护肤品和彩妆的销售额对比
+  - 按月统计销售额
+  - 销售额最高的 10 个商品
+
+rules:
+  - title: 区域统一口径：去空格合并
+    text: 凡按所在区域分组或筛选，必须先 REPLACE("所在区域", ' ', '')，把「西 区」合并进「西区」。原始西区 568051624，西 区 158120559，合并后 726172183。总结中必须说明归一化。
+  - title: 商品排行展示口径
+    text: 商品名称只有「商品1」~「商品122」占位命名。凡涉及商品销售额、销量、排行，必须 JOIN products 并输出商品名称、商品小类、商品大类，用品类补充可读性。
+  - title: 脏数据说明
+    text: 区域字段中「西 区」带空格；空区域 2 行 353926 元，男区 1 行 250272 元，属异常值，应在总结中标注。订单日期为文本 YYYY-MM-DD，有 1 条 2050 年异常值。
+
+# 规则版适配器的 SQL 模板，按顺序匹配，第一个命中的生效。
+# 换新表时，把这些模板改成新表的查询即可；也可以只用 LLM 适配器。
+templates:
+  - pattern: "客单价|平均每笔|平均订单金额|销售额除以订单数"
+    sql: |-
+      SELECT SUM("金额") / COUNT(DISTINCT "订单编码") AS 客单价 FROM sales_orders
+  - pattern: "月"
+    sql: |-
+      SELECT SUBSTR("订单日期",1,7) AS 月份, SUM("金额") AS 销售额 FROM sales_orders GROUP BY 月份 ORDER BY 月份
+  - pattern: "2019"
+    sql: |-
+      SELECT SUM("金额") AS 销售额 FROM sales_orders WHERE SUBSTR("订单日期",1,4) = '2019'
+  - pattern: "小类|面膜|眼霜|口红"
+    sql: |-
+      SELECT p."商品小类" AS 商品小类, SUM(s."金额") AS 销售额 FROM sales_orders s JOIN products p ON s."商品编号" = p."商品编号" GROUP BY p."商品小类" ORDER BY 销售额 DESC
+  - pattern: "大类|护肤品|彩妆|品类"
+    sql: |-
+      SELECT p."商品大类" AS 商品大类, SUM(s."金额") AS 销售额 FROM sales_orders s JOIN products p ON s."商品编号" = p."商品编号" GROUP BY p."商品大类" ORDER BY 销售额 DESC
+  - pattern: "省份|各省"
+    sql: |-
+      SELECT "所在省份" AS 省份, SUM("金额") AS 销售额, COUNT(DISTINCT "订单编码") AS 订单数 FROM sales_orders GROUP BY "所在省份" ORDER BY 销售额 DESC LIMIT 10
+  - pattern: "地市|城市"
+    sql: |-
+      SELECT "所在地市" AS 地市, SUM("金额") AS 销售额 FROM sales_orders GROUP BY "所在地市" ORDER BY 销售额 DESC LIMIT 10
+  - pattern: "商品.*(订单数|订单量|销量|卖了多少单|订单数量)"
+    sql: |-
+      SELECT p."商品名称" AS 商品名称, p."商品小类" AS 商品小类, COUNT(DISTINCT s."订单编码") AS 订单数 FROM sales_orders s JOIN products p ON s."商品编号" = p."商品编号" GROUP BY p."商品名称", p."商品小类" ORDER BY 订单数 DESC LIMIT 10
+  - pattern: "商品.*(销售额|排行|top|卖得好)|(销售额|销量).*(商品|产品)"
+    sql: |-
+      SELECT p."商品名称" AS 商品名称, p."商品小类" AS 商品小类, p."商品大类" AS 商品大类, SUM(s."金额") AS 销售额 FROM sales_orders s JOIN products p ON s."商品编号" = p."商品编号" GROUP BY p."商品名称", p."商品小类", p."商品大类" ORDER BY 销售额 DESC LIMIT 10
+  - pattern: "客户|订单数.*客户数"
+    sql: |-
+      SELECT COUNT(DISTINCT "订单编码") AS 订单数, COUNT(DISTINCT "客户编码") AS 客户数 FROM sales_orders
+  - pattern: "(东区|南区|北区|西区|区域|大区).*(订单数|订单量)"
+    sql: |-
+      SELECT REPLACE("所在区域", ' ', '') AS 区域, COUNT(DISTINCT "订单编码") AS 订单数 FROM sales_orders GROUP BY REPLACE("所在区域", ' ', '') ORDER BY 订单数 DESC
+  - pattern: ".*"
+    sql: |-
+      SELECT REPLACE("所在区域", ' ', '') AS 区域, SUM("金额") AS 销售额 FROM sales_orders GROUP BY REPLACE("所在区域", ' ', '') ORDER BY 销售额 DESC

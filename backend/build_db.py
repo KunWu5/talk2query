@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""按 backend/schema.yaml 从 Excel 生成 SQLite 数据库。
+
+用法（项目根目录执行）：
+    python backend/build_db.py
+    python backend/build_db.py --schema backend/schema.yaml --mask-pii
+
+换一张表时：
+1. 修改 schema.yaml 的 tables[].source / columns
+2. 把新 Excel 放到对应路径
+3. 运行本脚本
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import sqlite3
+import sys
+from datetime import date, datetime
+from pathlib import Path
+
+import yaml
+from openpyxl import load_workbook
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from backend.schema_validate import SchemaValidationError, validate_schema  # noqa: E402
+
+TYPE_MAP = {
+    "text": "TEXT",
+    "string": "TEXT",
+    "number": "REAL",
+    "float": "REAL",
+    "integer": "INTEGER",
+    "int": "INTEGER",
+    "date": "TEXT",
+}
+
+
+def normalize(v, typ: str):
+    if isinstance(v, (datetime, date)):
+        return v.strftime("%Y-%m-%d")
+    if typ in ("number", "float"):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+    if typ in ("integer", "int"):
+        try:
+            return int(float(v))
+        except (TypeError, ValueError):
+            return None
+    return "" if v is None else str(v)
+
+
+def mask(v) -> str:
+    raw = "" if v is None else str(v)
+    return "PII_" + hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
+
+
+def load_schema(path: Path):
+    with path.open("r", encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def build(schema: dict, out_path: Path, mask_pii: bool = False):
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    if out_path.exists():
+        out_path.unlink()
+
+    con = sqlite3.connect(out_path)
+    try:
+        for table in schema.get("tables", []):
+            name = table["name"]
+            cols = table["columns"]
+            col_defs = ", ".join(f'"{c["name"]}" {TYPE_MAP.get(c.get("type", "text"), "TEXT")}' for c in cols)
+            con.execute(f'CREATE TABLE "{name}" ({col_defs})')
+
+            src = table.get("source", {})
+            file_path = ROOT / src.get("file", "")
+            if not file_path.exists():
+                raise FileNotFoundError(f"数据文件不存在：{file_path}")
+            wb = load_workbook(file_path, data_only=True, read_only=True)
+            ws = wb[src["sheet"]]
+            rows = ws.iter_rows(values_only=True)
+            header = [str(v).strip() if v is not None else "" for v in next(rows)]
+            idx = {c["name"]: header.index(c["name"]) for c in cols if c["name"] in header}
+            missing = [c["name"] for c in cols if c["name"] not in idx]
+            if missing:
+                raise ValueError(f"{file_path.name}/{src['sheet']} 缺少列：{missing}")
+
+            placeholders = ",".join("?" for _ in cols)
+            insert_sql = f'INSERT INTO "{name}" VALUES ({placeholders})'
+            batch = []
+            for r in rows:
+                vals = []
+                for c in cols:
+                    v = normalize(r[idx[c["name"]]] if idx[c["name"]] < len(r) else None, c.get("type", "text"))
+                    if mask_pii and c.get("pii"):
+                        v = mask(v)
+                    vals.append(v)
+                batch.append(vals)
+                if len(batch) >= 2000:
+                    con.executemany(insert_sql, batch)
+                    batch.clear()
+            if batch:
+                con.executemany(insert_sql, batch)
+            count = con.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0]
+            print(f"{name}: {count} rows")
+        con.commit()
+    finally:
+        con.close()
+    print(f"database={out_path}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--schema", type=Path, default=Path(__file__).with_name("schema.yaml"))
+    parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--mask-pii", action="store_true", help="对 schema 中 pii: true 的列做哈希脱敏")
+    args = parser.parse_args()
+
+    try:
+        validate_schema(str(args.schema), check_db=False)
+    except SchemaValidationError as exc:
+        raise SystemExit(str(exc))
+
+    schema = load_schema(args.schema)
+    rel = schema.get("database", {}).get("path", "data/riyhua.db")
+    out = args.out or (ROOT / rel)
+    build(schema, out, args.mask_pii)

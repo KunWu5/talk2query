@@ -1,0 +1,362 @@
+[
+  {
+    "id": "Q001",
+    "category": "region_sales",
+    "question": "按区域统计销售额，从高到低排列",
+    "sql": "SELECT REPLACE(\"所在区域\", ' ', '') AS 区域, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY REPLACE(\"所在区域\", ' ', '') ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q002",
+    "category": "region_sales",
+    "question": "各区域的销售额分别是多少",
+    "sql": "SELECT REPLACE(\"所在区域\", ' ', '') AS 区域, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY REPLACE(\"所在区域\", ' ', '') ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q003",
+    "category": "region_sales",
+    "question": "统计东区南区北区西区的销售额",
+    "sql": "SELECT REPLACE(\"所在区域\", ' ', '') AS 区域, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY REPLACE(\"所在区域\", ' ', '') ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q004",
+    "category": "region_sales",
+    "question": "区域销售额排名",
+    "sql": "SELECT REPLACE(\"所在区域\", ' ', '') AS 区域, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY REPLACE(\"所在区域\", ' ', '') ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q005",
+    "category": "region_sales",
+    "question": "按大区汇总销售额",
+    "sql": "SELECT REPLACE(\"所在区域\", ' ', '') AS 区域, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY REPLACE(\"所在区域\", ' ', '') ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q006",
+    "category": "province_top10",
+    "question": "各省份的销售额和订单数 TOP 10",
+    "sql": "SELECT \"所在省份\" AS 省份, SUM(\"金额\") AS 销售额, COUNT(DISTINCT \"订单编码\") AS 订单数 FROM sales_orders GROUP BY \"所在省份\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q007",
+    "category": "province_top10",
+    "question": "销售额最高的10个省份",
+    "sql": "SELECT \"所在省份\" AS 省份, SUM(\"金额\") AS 销售额, COUNT(DISTINCT \"订单编码\") AS 订单数 FROM sales_orders GROUP BY \"所在省份\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q008",
+    "category": "province_top10",
+    "question": "按省份统计销售额排名前10",
+    "sql": "SELECT \"所在省份\" AS 省份, SUM(\"金额\") AS 销售额, COUNT(DISTINCT \"订单编码\") AS 订单数 FROM sales_orders GROUP BY \"所在省份\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q009",
+    "category": "province_top10",
+    "question": "省份销售额前十名",
+    "sql": "SELECT \"所在省份\" AS 省份, SUM(\"金额\") AS 销售额, COUNT(DISTINCT \"订单编码\") AS 订单数 FROM sales_orders GROUP BY \"所在省份\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q010",
+    "category": "province_top10",
+    "question": "各省销售额和订单量排行",
+    "sql": "SELECT \"所在省份\" AS 省份, SUM(\"金额\") AS 销售额, COUNT(DISTINCT \"订单编码\") AS 订单数 FROM sales_orders GROUP BY \"所在省份\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q011",
+    "category": "city_top10",
+    "question": "各地市的销售额 TOP 10",
+    "sql": "SELECT \"所在地市\" AS 地市, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY \"所在地市\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q012",
+    "category": "city_top10",
+    "question": "销售额最高的10个城市",
+    "sql": "SELECT \"所在地市\" AS 地市, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY \"所在地市\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q013",
+    "category": "city_top10",
+    "question": "按所在地市统计销售额前10",
+    "sql": "SELECT \"所在地市\" AS 地市, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY \"所在地市\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q014",
+    "category": "city_top10",
+    "question": "城市销售额排行前十",
+    "sql": "SELECT \"所在地市\" AS 地市, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY \"所在地市\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q015",
+    "category": "city_top10",
+    "question": "各地市金额汇总排名",
+    "sql": "SELECT \"所在地市\" AS 地市, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY \"所在地市\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q016",
+    "category": "product_top10",
+    "question": "销售额最高的 10 个商品",
+    "sql": "SELECT p.\"商品名称\" AS 商品名称, p.\"商品小类\" AS 商品小类, p.\"商品大类\" AS 商品大类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品名称\", p.\"商品小类\", p.\"商品大类\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q017",
+    "category": "product_top10",
+    "question": "商品销售额 TOP 10",
+    "sql": "SELECT p.\"商品名称\" AS 商品名称, p.\"商品小类\" AS 商品小类, p.\"商品大类\" AS 商品大类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品名称\", p.\"商品小类\", p.\"商品大类\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q018",
+    "category": "product_top10",
+    "question": "哪些商品销售额最高，前十名",
+    "sql": "SELECT p.\"商品名称\" AS 商品名称, p.\"商品小类\" AS 商品小类, p.\"商品大类\" AS 商品大类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品名称\", p.\"商品小类\", p.\"商品大类\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q019",
+    "category": "product_top10",
+    "question": "按商品统计销售额并取前10",
+    "sql": "SELECT p.\"商品名称\" AS 商品名称, p.\"商品小类\" AS 商品小类, p.\"商品大类\" AS 商品大类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品名称\", p.\"商品小类\", p.\"商品大类\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q020",
+    "category": "product_top10",
+    "question": "商品销售排行前十",
+    "sql": "SELECT p.\"商品名称\" AS 商品名称, p.\"商品小类\" AS 商品小类, p.\"商品大类\" AS 商品大类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品名称\", p.\"商品小类\", p.\"商品大类\" ORDER BY 销售额 DESC LIMIT 10"
+  },
+  {
+    "id": "Q021",
+    "category": "category_compare",
+    "question": "护肤品和彩妆的销售额对比",
+    "sql": "SELECT p.\"商品大类\" AS 商品大类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品大类\" ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q022",
+    "category": "category_compare",
+    "question": "按商品大类统计销售额",
+    "sql": "SELECT p.\"商品大类\" AS 商品大类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品大类\" ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q023",
+    "category": "category_compare",
+    "question": "各大类的销售额是多少",
+    "sql": "SELECT p.\"商品大类\" AS 商品大类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品大类\" ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q024",
+    "category": "category_compare",
+    "question": "护肤品和彩妆哪个销售额高",
+    "sql": "SELECT p.\"商品大类\" AS 商品大类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品大类\" ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q025",
+    "category": "category_compare",
+    "question": "商品大类销售额汇总",
+    "sql": "SELECT p.\"商品大类\" AS 商品大类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品大类\" ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q026",
+    "category": "monthly_sales",
+    "question": "按月统计销售额",
+    "sql": "SELECT SUBSTR(\"订单日期\",1,7) AS 月份, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY 月份 ORDER BY 月份"
+  },
+  {
+    "id": "Q027",
+    "category": "monthly_sales",
+    "question": "各月份销售额趋势",
+    "sql": "SELECT SUBSTR(\"订单日期\",1,7) AS 月份, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY 月份 ORDER BY 月份"
+  },
+  {
+    "id": "Q028",
+    "category": "monthly_sales",
+    "question": "2019年每月销售额",
+    "sql": "SELECT SUBSTR(\"订单日期\",1,7) AS 月份, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY 月份 ORDER BY 月份"
+  },
+  {
+    "id": "Q029",
+    "category": "monthly_sales",
+    "question": "按月份汇总金额",
+    "sql": "SELECT SUBSTR(\"订单日期\",1,7) AS 月份, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY 月份 ORDER BY 月份"
+  },
+  {
+    "id": "Q030",
+    "category": "monthly_sales",
+    "question": "月度销售额变化",
+    "sql": "SELECT SUBSTR(\"订单日期\",1,7) AS 月份, SUM(\"金额\") AS 销售额 FROM sales_orders GROUP BY 月份 ORDER BY 月份"
+  },
+  {
+    "id": "Q031",
+    "category": "order_customer_count",
+    "question": "统计总订单数和客户数",
+    "sql": "SELECT COUNT(DISTINCT \"订单编码\") AS 订单数, COUNT(DISTINCT \"客户编码\") AS 客户数 FROM sales_orders"
+  },
+  {
+    "id": "Q032",
+    "category": "order_customer_count",
+    "question": "一共有多少订单和客户",
+    "sql": "SELECT COUNT(DISTINCT \"订单编码\") AS 订单数, COUNT(DISTINCT \"客户编码\") AS 客户数 FROM sales_orders"
+  },
+  {
+    "id": "Q033",
+    "category": "order_customer_count",
+    "question": "订单量与客户数",
+    "sql": "SELECT COUNT(DISTINCT \"订单编码\") AS 订单数, COUNT(DISTINCT \"客户编码\") AS 客户数 FROM sales_orders"
+  },
+  {
+    "id": "Q034",
+    "category": "order_customer_count",
+    "question": "订单编码和客户编码的数量",
+    "sql": "SELECT COUNT(DISTINCT \"订单编码\") AS 订单数, COUNT(DISTINCT \"客户编码\") AS 客户数 FROM sales_orders"
+  },
+  {
+    "id": "Q035",
+    "category": "order_customer_count",
+    "question": "汇总订单数和客户数",
+    "sql": "SELECT COUNT(DISTINCT \"订单编码\") AS 订单数, COUNT(DISTINCT \"客户编码\") AS 客户数 FROM sales_orders"
+  },
+  {
+    "id": "Q036",
+    "category": "avg_order_value",
+    "question": "计算客单价",
+    "sql": "SELECT SUM(\"金额\") / COUNT(DISTINCT \"订单编码\") AS 客单价 FROM sales_orders"
+  },
+  {
+    "id": "Q037",
+    "category": "avg_order_value",
+    "question": "平均每笔订单金额",
+    "sql": "SELECT SUM(\"金额\") / COUNT(DISTINCT \"订单编码\") AS 客单价 FROM sales_orders"
+  },
+  {
+    "id": "Q038",
+    "category": "avg_order_value",
+    "question": "客单价是多少",
+    "sql": "SELECT SUM(\"金额\") / COUNT(DISTINCT \"订单编码\") AS 客单价 FROM sales_orders"
+  },
+  {
+    "id": "Q039",
+    "category": "avg_order_value",
+    "question": "销售额除以订单数",
+    "sql": "SELECT SUM(\"金额\") / COUNT(DISTINCT \"订单编码\") AS 客单价 FROM sales_orders"
+  },
+  {
+    "id": "Q040",
+    "category": "avg_order_value",
+    "question": "平均订单金额",
+    "sql": "SELECT SUM(\"金额\") / COUNT(DISTINCT \"订单编码\") AS 客单价 FROM sales_orders"
+  },
+  {
+    "id": "Q041",
+    "category": "subcategory_sales",
+    "question": "按商品小类统计销售额",
+    "sql": "SELECT p.\"商品小类\" AS 商品小类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品小类\" ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q042",
+    "category": "subcategory_sales",
+    "question": "面膜和眼霜哪个卖得好",
+    "sql": "SELECT p.\"商品小类\" AS 商品小类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品小类\" ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q043",
+    "category": "subcategory_sales",
+    "question": "各商品小类的销售额",
+    "sql": "SELECT p.\"商品小类\" AS 商品小类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品小类\" ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q044",
+    "category": "subcategory_sales",
+    "question": "小类销售额排名",
+    "sql": "SELECT p.\"商品小类\" AS 商品小类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品小类\" ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q045",
+    "category": "subcategory_sales",
+    "question": "商品小类销售汇总",
+    "sql": "SELECT p.\"商品小类\" AS 商品小类, SUM(s.\"金额\") AS 销售额 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品小类\" ORDER BY 销售额 DESC"
+  },
+  {
+    "id": "Q046",
+    "category": "region_orders",
+    "question": "按区域统计订单数",
+    "sql": "SELECT REPLACE(\"所在区域\", ' ', '') AS 区域, COUNT(DISTINCT \"订单编码\") AS 订单数 FROM sales_orders GROUP BY REPLACE(\"所在区域\", ' ', '') ORDER BY 订单数 DESC"
+  },
+  {
+    "id": "Q047",
+    "category": "region_orders",
+    "question": "各区域订单量",
+    "sql": "SELECT REPLACE(\"所在区域\", ' ', '') AS 区域, COUNT(DISTINCT \"订单编码\") AS 订单数 FROM sales_orders GROUP BY REPLACE(\"所在区域\", ' ', '') ORDER BY 订单数 DESC"
+  },
+  {
+    "id": "Q048",
+    "category": "region_orders",
+    "question": "东区南区北区西区的订单数",
+    "sql": "SELECT REPLACE(\"所在区域\", ' ', '') AS 区域, COUNT(DISTINCT \"订单编码\") AS 订单数 FROM sales_orders GROUP BY REPLACE(\"所在区域\", ' ', '') ORDER BY 订单数 DESC"
+  },
+  {
+    "id": "Q049",
+    "category": "region_orders",
+    "question": "区域订单数排名",
+    "sql": "SELECT REPLACE(\"所在区域\", ' ', '') AS 区域, COUNT(DISTINCT \"订单编码\") AS 订单数 FROM sales_orders GROUP BY REPLACE(\"所在区域\", ' ', '') ORDER BY 订单数 DESC"
+  },
+  {
+    "id": "Q050",
+    "category": "region_orders",
+    "question": "按大区汇总订单数",
+    "sql": "SELECT REPLACE(\"所在区域\", ' ', '') AS 区域, COUNT(DISTINCT \"订单编码\") AS 订单数 FROM sales_orders GROUP BY REPLACE(\"所在区域\", ' ', '') ORDER BY 订单数 DESC"
+  },
+  {
+    "id": "Q051",
+    "category": "year_2019",
+    "question": "2019年的销售额是多少",
+    "sql": "SELECT SUM(\"金额\") AS 销售额 FROM sales_orders WHERE SUBSTR(\"订单日期\",1,4) = '2019'"
+  },
+  {
+    "id": "Q052",
+    "category": "year_2019",
+    "question": "统计2019年总销售额",
+    "sql": "SELECT SUM(\"金额\") AS 销售额 FROM sales_orders WHERE SUBSTR(\"订单日期\",1,4) = '2019'"
+  },
+  {
+    "id": "Q053",
+    "category": "year_2019",
+    "question": "只看2019年的金额汇总",
+    "sql": "SELECT SUM(\"金额\") AS 销售额 FROM sales_orders WHERE SUBSTR(\"订单日期\",1,4) = '2019'"
+  },
+  {
+    "id": "Q054",
+    "category": "year_2019",
+    "question": "2019年销售额",
+    "sql": "SELECT SUM(\"金额\") AS 销售额 FROM sales_orders WHERE SUBSTR(\"订单日期\",1,4) = '2019'"
+  },
+  {
+    "id": "Q055",
+    "category": "year_2019",
+    "question": "筛选2019年并求和金额",
+    "sql": "SELECT SUM(\"金额\") AS 销售额 FROM sales_orders WHERE SUBSTR(\"订单日期\",1,4) = '2019'"
+  },
+  {
+    "id": "Q056",
+    "category": "product_order_count",
+    "question": "统计每个商品的订单数",
+    "sql": "SELECT p.\"商品名称\" AS 商品名称, p.\"商品小类\" AS 商品小类, COUNT(DISTINCT s.\"订单编码\") AS 订单数 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品名称\", p.\"商品小类\" ORDER BY 订单数 DESC LIMIT 10"
+  },
+  {
+    "id": "Q057",
+    "category": "product_order_count",
+    "question": "商品销量排行",
+    "sql": "SELECT p.\"商品名称\" AS 商品名称, p.\"商品小类\" AS 商品小类, COUNT(DISTINCT s.\"订单编码\") AS 订单数 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品名称\", p.\"商品小类\" ORDER BY 订单数 DESC LIMIT 10"
+  },
+  {
+    "id": "Q058",
+    "category": "product_order_count",
+    "question": "各商品卖了多少单",
+    "sql": "SELECT p.\"商品名称\" AS 商品名称, p.\"商品小类\" AS 商品小类, COUNT(DISTINCT s.\"订单编码\") AS 订单数 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品名称\", p.\"商品小类\" ORDER BY 订单数 DESC LIMIT 10"
+  },
+  {
+    "id": "Q059",
+    "category": "product_order_count",
+    "question": "商品订单数量前10",
+    "sql": "SELECT p.\"商品名称\" AS 商品名称, p.\"商品小类\" AS 商品小类, COUNT(DISTINCT s.\"订单编码\") AS 订单数 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品名称\", p.\"商品小类\" ORDER BY 订单数 DESC LIMIT 10"
+  },
+  {
+    "id": "Q060",
+    "category": "product_order_count",
+    "question": "按商品统计订单数",
+    "sql": "SELECT p.\"商品名称\" AS 商品名称, p.\"商品小类\" AS 商品小类, COUNT(DISTINCT s.\"订单编码\") AS 订单数 FROM sales_orders s JOIN products p ON s.\"商品编号\" = p.\"商品编号\" GROUP BY p.\"商品名称\", p.\"商品小类\" ORDER BY 订单数 DESC LIMIT 10"
+  }
+]

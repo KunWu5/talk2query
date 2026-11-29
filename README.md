@@ -1,0 +1,245 @@
+# 语询 Talk2Query
+
+> LLM 驱动的自然语言查询工作台  
+> Talk in natural language. Query with LLM.
+
+一个完整的 **前端 → FastAPI → SQLite** 自然语言问数项目。用户输入问题后，后端依次完成：
+
+```text
+自然语言问题
+  → BM25 + 重排检索（表结构 / 字段说明 / 指标口径）
+  → 拼接提示词
+  → LLM 生成 SQL
+  → AST 级只读校验
+  → SQLite 执行
+  → 结果表格 + 自然语言总结
+```
+
+前端只负责展示，不直接连数据库、不直接调模型。
+
+## 功能
+
+- **全栈链路**：浏览器 → FastAPI `/api/ask` → SQLite → 结果返回
+- **Schema 驱动**：换表只改 `backend/schema.yaml`，不改 Python 代码
+- **RAG 检索**：BM25 粗排 + 标题/类型/关键词重排
+- **SQL 安全**：`sqlglot` AST 校验、表白名单、只读执行、超时与行数限制
+- **查询审计**：每次请求记录问题、SQL、状态、行数和错误
+- **失败分析面板**：`/dashboard` 展示成功率、失败原因和最近查询
+- **评测**：60 题自然语言问题 + 标准 SQL，统计生成准确率
+- **测试与 CI**：pytest + GitHub Actions
+- **Docker**：`docker compose up --build` 一条命令启动
+
+## 目录结构
+
+```text
+text2sql-workbench-github/
+├── .github/workflows/ci.yml   # GitHub Actions：pytest + 评测
+├── Dockerfile
+├── docker-compose.yml
+├── .dockerignore
+├── .env.example
+├── README.md
+├── index.html                 # 前端页面
+├── src/
+│   ├── config.js              # API 地址
+│   ├── styles.css
+│   └── main.js                # 只负责调用后端与渲染
+├── backend/
+│   ├── main.py                # FastAPI 路由 + 静态页面托管
+│   ├── schema.yaml            # 表/字段/指标/规则/SQL 模板配置
+│   ├── schema_loader.py       # 读取 schema，生成提示词与知识库
+│   ├── schema_validate.py     # 启动时校验 schema
+│   ├── build_db.py            # 按 schema 从 Excel 生成 SQLite
+│   ├── knowledge.py           # BM25 + 重排检索
+│   ├── sql_guard.py           # sqlglot AST 只读校验
+│   ├── executor.py            # SQLite 只读执行
+│   ├── audit.py               # 查询审计日志与统计
+│   ├── llm_adapter.py         # 规则版 / OpenAI 兼容适配器
+│   ├── dashboard.html         # 查询日志与失败分析
+│   ├── requirements.txt
+│   ├── eval/                  # 60 题评测集与准确率脚本
+│   └── tests/                 # pytest 单测 + 换表 fixture
+└── data/
+    ├── riyhua_sample.xlsx     # 脱敏抽样数据
+    ├── riyhua.db              # SQLite 数据库
+    └── schema.sql             # 建表语句参考
+```
+
+## 快速开始
+
+### 本地运行
+
+```bash
+pip install -r backend/requirements.txt
+uvicorn backend.main:app --reload --port 8000
+```
+
+打开 <http://localhost:8000>：
+
+- 页面由 FastAPI 直接托管
+- 点击「后端自检」可在不调用模型的情况下验证 SQL 校验与 SQLite 执行
+- 日志分析页：<http://localhost:8000/dashboard>
+
+默认使用 `RuleBasedAdapter`，无需 API Key。接入自己的模型：
+
+```bash
+export LLM_PROVIDER=openai
+export LLM_BASE_URL=https://your-endpoint/v1
+export LLM_API_KEY=your_key
+export LLM_MODEL=your_model
+```
+
+DeepSeek 示例：
+
+```bash
+export LLM_PROVIDER=openai
+export LLM_BASE_URL=https://api.deepseek.com/v1
+export LLM_MODEL=deepseek-chat
+export LLM_API_KEY=sk-你的key
+```
+
+> 总结由模型生成，可能出现误读。页面会提示「数字以结果表为准」，后端也会限制模型只引用查询结果中的行名和数值，并使用低温度生成。
+
+### Docker
+
+```bash
+docker compose up --build
+```
+
+打开 <http://localhost:8000>。
+
+需要接入模型时，复制 `.env.example` 为 `.env`，填入 `LLM_PROVIDER=openai` 和对应配置，再重新启动 Compose。
+
+国内构建如果 pip 下载很慢，可以指定 PyPI 镜像：
+
+```bash
+PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple docker compose up --build
+```
+
+PowerShell：
+
+```powershell
+$env:PIP_INDEX_URL="https://pypi.tuna.tsinghua.edu.cn/simple"
+docker compose up --build
+```
+
+## API
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/health` | 健康检查，返回适配器与表名 |
+| GET | `/api/schema` | 表结构、知识库、schema 配置 |
+| POST | `/api/ask` | 输入 `{"question": "..."}`，返回 RAG 片段、SQL、结果、总结 |
+| GET | `/api/selftest` | 不调用模型，执行一条后端自检 SQL |
+| GET | `/api/logs` | 查询统计、失败原因、最近记录 |
+| GET | `/dashboard` | 查询日志与失败分析面板 |
+
+请求示例：
+
+```bash
+curl -X POST http://localhost:8000/api/ask \
+  -H "Content-Type: application/json" \
+  -d '{"question":"按区域统计销售额，从高到低排列"}'
+```
+
+## 换一张表怎么跑
+
+后端是 schema 驱动的。换一张结构不同的表，只需要改 `backend/schema.yaml`：
+
+1. 修改 `tables`：表名、字段、字段类型、Excel 文件与 sheet 名
+2. 修改 `relationships`：表之间怎么 JOIN
+3. 修改 `metrics` 和 `rules`：业务指标与口径
+4. 修改 `templates`：规则版适配器的 SQL 模板（也可以只用 LLM 适配器）
+5. 运行：
+
+   ```bash
+   python backend/build_db.py
+   uvicorn backend.main:app --reload --port 8000
+   ```
+
+启动时会自动校验：
+
+- 表名、字段名是否重复
+- 字段类型是否支持
+- `relationships` 引用的表和字段是否存在
+- `templates` 的正则是否能编译、SQL 是否能解析、是否只访问白名单表
+- SQLite 数据库是否存在，表和字段是否匹配
+
+配置有误会直接启动失败，并给出具体错误位置。
+
+仓库里有一个可直接运行的换表示例：
+
+```bash
+python backend/build_db.py --schema backend/tests/fixtures/schema_orders.yaml
+SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app --port 8000
+```
+
+示例数据是 36 行电商订单，只有一张 `orders` 表，字段为品类、渠道、下单日期、金额等。
+
+> `backend/eval/questions.json` 的 60 题是针对当前日化数据的，换表后需要按新 schema 重新准备评测题。
+
+## 数据说明
+
+- 原始数据：日化销售订单明细（31,452 行）+ 商品信息表（122 行）
+- 仓库数据：等距抽样 2,000 行订单，客户编码和订单编码已替换为 `CUSTxxxxx` / `ORDxxxxxx`
+- 重新生成数据库：
+
+  ```bash
+  python backend/build_db.py
+  ```
+
+## 指标口径
+
+| 指标 | 口径 |
+|---|---|
+| 销售额 / GMV | `SUM(金额)`，不需要用单价求和 |
+| 订单数 | `COUNT(DISTINCT 订单编码)`，订单表是明细行 |
+| 客户数 | `COUNT(DISTINCT 客户编码)` |
+| 销量 | `SUM(订购数量)` |
+| 客单价 | `SUM(金额) / COUNT(DISTINCT 订单编码)` |
+
+两条强制归一化规则：
+
+1. **区域**：统一用 `REPLACE("所在区域", ' ', '')` 去空格合并，把 `西 区` 合并进 `西区`
+2. **商品**：商品名称只有 `商品1`~`商品122` 占位名，商品维度查询必须同时输出 `商品小类` 和 `商品大类`
+
+## 安全设计
+
+SQL 生成后不会直接执行，必须通过 `backend/sql_guard.py`：
+
+- 只允许 `SELECT` / `WITH`
+- 禁止多条 SQL 语句
+- 禁止 `INSERT/UPDATE/DELETE/DROP/CREATE` 等写操作
+- 禁止访问外部文件（`read_csv` 等）
+- 只允许访问 schema 中声明的白名单表
+- SQLite 只读连接 + `PRAGMA query_only`
+- 查询超时和最大返回行数限制
+
+> 当前 `/api/ask` 和 `/dashboard` 没有鉴权，适合本地演示。公网部署请加 API Key、限流和反向代理鉴权。
+
+## 测试与评测
+
+```bash
+pytest -q backend/tests
+python backend/eval/evaluate.py
+```
+
+评测指标：
+
+- `valid_sql_rate`：生成的 SQL 通过校验的比例
+- `ast_accuracy`：与标准 SQL 语法树等价的比例
+- `execution_accuracy`：执行结果与标准 SQL 一致的比例
+
+结果写入 `backend/eval/report.json`。GitHub Actions 会在 push / PR 时自动跑测试和评测。
+
+> 当前 100% 是规则适配器与自制评测集的吻合度，不代表通用 LLM 的准确率；切到 OpenAI 兼容适配器后应重新评测。
+
+## 部署
+
+- **Docker**：`docker compose up --build`
+- **直接部署**：`uvicorn backend.main:app --host 0.0.0.0 --port 8000`
+- **前后端分离**：前端可静态托管，在 `index.html` 中设置 `window.__API_BASE__` 指向后端地址
+
+## License
+
+MIT
