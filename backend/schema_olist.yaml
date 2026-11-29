@@ -1,0 +1,258 @@
+# Olist 巴西电商数据集 schema 配置
+# 数据来源：archive.zip 中的 9 个 CSV
+# 建库：python backend/build_olist_db.py --zip "C:\Users\吴坤\Desktop\数据集\archive.zip"
+# 启动：SCHEMA_PATH=backend/schema_olist.yaml uvicorn backend.main:app --port 8000
+
+database:
+  path: data/olist.duckdb
+
+tables:
+  - name: orders
+    label: 订单表
+    description: 订单主表，一行一个订单，包含状态、购买时间和履约时间。
+    columns:
+      - {name: order_id, type: text}
+      - {name: customer_id, type: text}
+      - {name: order_status, type: text}
+      - {name: order_purchase_timestamp, type: timestamp}
+      - {name: order_approved_at, type: timestamp}
+      - {name: order_delivered_carrier_date, type: timestamp}
+      - {name: order_delivered_customer_date, type: timestamp}
+      - {name: order_estimated_delivery_date, type: timestamp}
+
+  - name: customers
+    label: 客户表
+    description: 客户维度表；customer_id 是订单级客户标识，customer_unique_id 才是真实客户。
+    columns:
+      - {name: customer_id, type: text}
+      - {name: customer_unique_id, type: text}
+      - {name: customer_zip_code_prefix, type: text}
+      - {name: customer_city, type: text}
+      - {name: customer_state, type: text}
+
+  - name: order_items
+    label: 订单明细表
+    description: 订单商品明细，一行一个订单中的一个商品，包含价格、运费和卖家。
+    columns:
+      - {name: order_id, type: text}
+      - {name: order_item_id, type: integer}
+      - {name: product_id, type: text}
+      - {name: seller_id, type: text}
+      - {name: shipping_limit_date, type: timestamp}
+      - {name: price, type: number}
+      - {name: freight_value, type: number}
+
+  - name: order_payments
+    label: 支付表
+    description: 订单支付记录，一行可能是一笔分期/支付方式，一个订单可能有多行。
+    columns:
+      - {name: order_id, type: text}
+      - {name: payment_sequential, type: integer}
+      - {name: payment_type, type: text}
+      - {name: payment_installments, type: integer}
+      - {name: payment_value, type: number}
+
+  - name: order_reviews
+    label: 评价表
+    description: 订单评价，一个订单可能有一条或多条评价。
+    columns:
+      - {name: review_id, type: text}
+      - {name: order_id, type: text}
+      - {name: review_score, type: integer}
+      - {name: review_comment_title, type: text}
+      - {name: review_comment_message, type: text}
+      - {name: review_creation_date, type: timestamp}
+      - {name: review_answer_timestamp, type: timestamp}
+
+  - name: products
+    label: 商品表
+    description: 商品维度表，包含品类、描述长度、重量和尺寸。
+    columns:
+      - {name: product_id, type: text}
+      - {name: product_category_name, type: text}
+      - {name: product_name_length, type: integer}
+      - {name: product_description_length, type: integer}
+      - {name: product_photos_qty, type: integer}
+      - {name: product_weight_g, type: integer}
+      - {name: product_length_cm, type: integer}
+      - {name: product_height_cm, type: integer}
+      - {name: product_width_cm, type: integer}
+
+  - name: sellers
+    label: 卖家表
+    description: 卖家维度表，包含卖家所在城市和州。
+    columns:
+      - {name: seller_id, type: text}
+      - {name: seller_zip_code_prefix, type: text}
+      - {name: seller_city, type: text}
+      - {name: seller_state, type: text}
+
+  - name: product_category_translation
+    label: 品类翻译表
+    description: 葡萄牙语品类名到英文品类名的映射。
+    columns:
+      - {name: product_category_name, type: text}
+      - {name: product_category_name_english, type: text}
+
+  - name: zip_centroids
+    label: 邮编中心点表
+    description: 按邮编前缀聚合后的经纬度中心点，每个邮编一行，避免直接 JOIN 原始 geolocation 造成放大。
+    columns:
+      - {name: zip_code_prefix, type: text}
+      - {name: lat, type: number}
+      - {name: lng, type: number}
+      - {name: points, type: integer}
+
+relationships:
+  - orders.customer_id = customers.customer_id
+  - order_items.order_id = orders.order_id
+  - order_items.product_id = products.product_id
+  - order_items.seller_id = sellers.seller_id
+  - order_payments.order_id = orders.order_id
+  - order_reviews.order_id = orders.order_id
+  - products.product_category_name = product_category_translation.product_category_name
+  - customers.customer_zip_code_prefix = zip_centroids.zip_code_prefix
+
+metrics:
+  - name: 实收销售额
+    description: GMV/实收金额 = SUM(order_payments.payment_value)。支付表是一对多，先按订单聚合再使用。
+    sql: SUM(p.payment_value)
+  - name: 商品销售额
+    description: 商品销售额 = SUM(order_items.price)，不包含运费。
+    sql: SUM(oi.price)
+  - name: 运费
+    description: 运费 = SUM(order_items.freight_value)。
+    sql: SUM(oi.freight_value)
+  - name: 订单数
+    description: 订单数 = COUNT(DISTINCT orders.order_id)。
+    sql: COUNT(DISTINCT o.order_id)
+  - name: 客户数
+    description: 客户数 = COUNT(DISTINCT customers.customer_unique_id)，不要用 customer_id。
+    sql: COUNT(DISTINCT c.customer_unique_id)
+  - name: 客单价
+    description: 客单价 = SUM(payment_value) / COUNT(DISTINCT order_id)。
+    sql: SUM(p.payment_value) / COUNT(DISTINCT o.order_id)
+  - name: 平均评分
+    description: 平均评分 = AVG(order_reviews.review_score)。
+    sql: AVG(r.review_score)
+  - name: 延迟交付率
+    description: 延迟交付率 = 实际送达时间晚于预计送达时间的订单占比。
+    sql: AVG(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END)
+  - name: 平均配送天数
+    description: 平均配送天数 = 购买时间到实际送达时间的天数均值。
+    sql: AVG(date_diff('day', o.order_purchase_timestamp, o.order_delivered_customer_date))
+
+rules:
+  - title: 订单主表与一对多关系
+    text: orders 是订单主表。order_items、order_payments、order_reviews 都可能一个订单多行，禁止把它们直接同时 JOIN 后 SUM，否则金额和订单数会重复。需要先按 order_id 聚合，再与 orders 关联。
+  - title: 销售额双口径
+    text: 实收销售额用 order_payments.payment_value；商品销售额用 order_items.price；运费单独用 order_items.freight_value。三者不要混用，也不要把 price 和 payment_value 相加。
+  - title: 客户数口径
+    text: customer_id 是订单级标识，真实客户数必须用 customer_unique_id。一个 customer_unique_id 可能对应多个 customer_id。
+  - title: 取消订单
+    text: 统计销售额、订单数等经营指标时，排除 order_status 为 canceled 或 unavailable 的订单；分析取消率时除外。
+  - title: 品类名称
+    text: product_category_name 是葡萄牙语，展示时优先 LEFT JOIN product_category_translation 取 product_category_name_english；缺失时回退到原名或 unknown。
+  - title: 地理口径
+    text: 客户地域优先用 customers.customer_state / customer_city。zip_centroids 是按邮编聚合后的中心点表，每个邮编一行；不要直接查询原始 geolocation，否则会因一个邮编多条坐标而放大。
+  - title: 时间与履约
+    text: 订单时间字段是 TIMESTAMP。月度用 date_trunc('month', order_purchase_timestamp)；配送时长用 order_delivered_customer_date - order_purchase_timestamp；只有已送达订单才计算配送时长。
+
+examples:
+  - 各州销售额排行
+  - 各品类的商品销售额
+  - 支付方式分布
+  - 每月订单数和销售额
+  - 平均评价分是多少
+  - 延迟交付率是多少
+  - 卖家销售额 Top 10
+
+templates:
+  - pattern: "州.*(订单数|订单量)|各州订单"
+    sql: |-
+      SELECT c.customer_state AS 州, COUNT(DISTINCT o.order_id) AS 订单数
+      FROM orders o
+      JOIN customers c ON o.customer_id = c.customer_id
+      WHERE o.order_status NOT IN ('canceled', 'unavailable')
+      GROUP BY c.customer_state
+      ORDER BY 订单数 DESC
+  - pattern: "城市.*(订单数|订单量)|各城市订单"
+    sql: |-
+      SELECT c.customer_city AS 城市, COUNT(DISTINCT o.order_id) AS 订单数
+      FROM orders o
+      JOIN customers c ON o.customer_id = c.customer_id
+      WHERE o.order_status NOT IN ('canceled', 'unavailable')
+      GROUP BY c.customer_city
+      ORDER BY 订单数 DESC
+      LIMIT 20
+  - pattern: "支付|付款|payment"
+    sql: |-
+      SELECT payment_type AS 支付方式, SUM(payment_value) AS 金额, COUNT(*) AS 笔数
+      FROM order_payments
+      GROUP BY payment_type
+      ORDER BY 金额 DESC
+  - pattern: "品类|类别|category"
+    sql: |-
+      SELECT COALESCE(t.product_category_name_english, p.product_category_name, 'unknown') AS 品类,
+             SUM(oi.price) AS 销售额
+      FROM order_items oi
+      JOIN products p ON oi.product_id = p.product_id
+      LEFT JOIN product_category_translation t ON p.product_category_name = t.product_category_name
+      GROUP BY 1
+      ORDER BY 销售额 DESC
+  - pattern: "评价|评分|review"
+    sql: |-
+      SELECT ROUND(AVG(review_score), 2) AS 平均评分, COUNT(*) AS 评价数
+      FROM order_reviews
+  - pattern: "延迟|准时|物流|配送"
+    sql: |-
+      SELECT ROUND(AVG(CASE WHEN order_delivered_customer_date > order_estimated_delivery_date THEN 1 ELSE 0 END) * 100, 2) AS 延迟交付率,
+             ROUND(AVG(date_diff('day', order_purchase_timestamp, order_delivered_customer_date)), 2) AS 平均配送天数
+      FROM orders
+      WHERE order_delivered_customer_date IS NOT NULL
+  - pattern: "卖家|seller"
+    sql: |-
+      SELECT s.seller_id AS 卖家, s.seller_state AS 州, SUM(oi.price) AS 销售额
+      FROM order_items oi
+      JOIN sellers s ON oi.seller_id = s.seller_id
+      GROUP BY s.seller_id, s.seller_state
+      ORDER BY 销售额 DESC
+      LIMIT 10
+  - pattern: "月|month"
+    sql: |-
+      SELECT date_trunc('month', o.order_purchase_timestamp) AS 月份,
+             COUNT(DISTINCT o.order_id) AS 订单数,
+             SUM(p.payment_value) AS 销售额
+      FROM orders o
+      LEFT JOIN order_payments p ON o.order_id = p.order_id
+      WHERE o.order_status NOT IN ('canceled', 'unavailable')
+      GROUP BY 1
+      ORDER BY 1
+  - pattern: "州|省份|state"
+    sql: |-
+      SELECT c.customer_state AS 州, SUM(p.payment_value) AS 销售额
+      FROM orders o
+      JOIN customers c ON o.customer_id = c.customer_id
+      JOIN order_payments p ON o.order_id = p.order_id
+      WHERE o.order_status NOT IN ('canceled', 'unavailable')
+      GROUP BY c.customer_state
+      ORDER BY 销售额 DESC
+  - pattern: "城市|city"
+    sql: |-
+      SELECT c.customer_city AS 城市, SUM(p.payment_value) AS 销售额
+      FROM orders o
+      JOIN customers c ON o.customer_id = c.customer_id
+      JOIN order_payments p ON o.order_id = p.order_id
+      WHERE o.order_status NOT IN ('canceled', 'unavailable')
+      GROUP BY c.customer_city
+      ORDER BY 销售额 DESC
+      LIMIT 20
+  - pattern: ".*"
+    sql: |-
+      SELECT c.customer_state AS 州, SUM(p.payment_value) AS 销售额
+      FROM orders o
+      JOIN customers c ON o.customer_id = c.customer_id
+      JOIN order_payments p ON o.order_id = p.order_id
+      WHERE o.order_status NOT IN ('canceled', 'unavailable')
+      GROUP BY c.customer_state
+      ORDER BY 销售额 DESC

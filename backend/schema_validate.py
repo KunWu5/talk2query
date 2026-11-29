@@ -9,7 +9,7 @@ import duckdb
 
 from .schema_loader import ROOT, get_schema
 
-ALLOWED_TYPES = {"text", "string", "number", "float", "integer", "int", "date"}
+ALLOWED_TYPES = {"text", "string", "number", "float", "integer", "int", "date", "timestamp"}
 TABLE_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 RELATION_RE = re.compile(
     r"^\s*([A-Za-z_][A-Za-z0-9_]*)\.([^\s=]+)\s*=\s*([A-Za-z_][A-Za-z0-9_]*)\.([^\s]+)\s*$"

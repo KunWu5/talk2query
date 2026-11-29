@@ -48,11 +48,13 @@ talk2query/
 │   └── main.js                # 只负责调用后端与渲染
 ├── backend/
 │   ├── main.py                # FastAPI 路由 + 静态页面托管
-│   ├── schema.yaml            # 表/字段/指标/规则/SQL 模板配置
+│   ├── schema.yaml            # 默认销售 demo 的 schema
+│   ├── schema_olist.yaml      # Olist 电商数据集的 schema
 │   ├── schema_loader.py       # 读取 schema，生成提示词与知识库
 │   ├── schema_validate.py     # 启动时校验 schema
 │   ├── make_demo_data.py      # 生成完全虚构的演示数据
 │   ├── build_db.py            # 按 schema 从 Excel 生成 DuckDB
+│   ├── build_olist_db.py      # 从 Olist archive.zip 构建 DuckDB
 │   ├── knowledge.py           # BM25 + 重排检索
 │   ├── sql_guard.py           # sqlglot AST 只读校验
 │   ├── executor.py            # DuckDB 只读执行
@@ -181,6 +183,59 @@ SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app -
 示例数据是 36 行电商订单，只有一张 `orders` 表，字段为品类、渠道、下单日期、金额等。
 
 > `backend/eval/questions.json` 的 60 题是针对当前日化数据的，换表后需要按新 schema 重新准备评测题。
+
+## 使用 Olist 公开数据集
+
+仓库附带一份可直接使用的 Olist 巴西电商 schema，但**不包含数据**。
+
+数据包含：
+
+- 99,441 个订单
+- 112,650 条订单明细
+- 103,886 条支付记录
+- 99,224 条评价
+- 99,441 个客户、32,951 个商品、3,095 个卖家
+
+### 1. 构建 DuckDB
+
+```bash
+python backend/build_olist_db.py --zip "C:\Users\吴坤\Desktop\数据集\archive.zip"
+```
+
+生成：
+
+```text
+data/olist.duckdb
+data/olist_csv/*.csv
+```
+
+### 2. 用 Olist schema 启动
+
+PowerShell：
+
+```powershell
+$env:SCHEMA_PATH="backend/schema_olist.yaml"
+uvicorn backend.main:app --reload --port 8000
+```
+
+Bash：
+
+```bash
+SCHEMA_PATH=backend/schema_olist.yaml uvicorn backend.main:app --reload --port 8000
+```
+
+打开 <http://localhost:8000>，可以直接问：
+
+```text
+各州销售额排行
+各品类的商品销售额
+支付方式分布
+每月订单数和销售额
+延迟交付率是多少
+卖家销售额 Top 10
+```
+
+Olist 的表关系、指标口径和 SQL 模板都写在 `backend/schema_olist.yaml` 里，默认的 `schema.yaml` 不受影响。
 
 ## 数据说明
 

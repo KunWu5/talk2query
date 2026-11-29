@@ -15,7 +15,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, time
 from pathlib import Path
 
 import duckdb
@@ -35,10 +35,22 @@ TYPE_MAP = {
     "integer": "BIGINT",
     "int": "BIGINT",
     "date": "DATE",
+    "timestamp": "TIMESTAMP",
 }
 
 
 def normalize(v, typ: str):
+    if typ == "timestamp":
+        if isinstance(v, datetime):
+            return v
+        if isinstance(v, date):
+            return datetime.combine(v, time.min)
+        if v in (None, ""):
+            return None
+        try:
+            return datetime.fromisoformat(str(v).strip())
+        except ValueError:
+            return None
     if typ in ("date",):
         if isinstance(v, datetime):
             return v.date()
