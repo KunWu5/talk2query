@@ -147,6 +147,10 @@ rules:
     text: orders 是订单主表。order_items、order_payments、order_reviews 都可能一个订单多行，禁止把它们直接同时 JOIN 后 SUM，否则金额和订单数会重复。需要先按 order_id 聚合，再与 orders 关联。
   - title: 销售额双口径
     text: 实收销售额用 order_payments.payment_value；商品销售额用 order_items.price；运费单独用 order_items.freight_value。三者不要混用，也不要把 price 和 payment_value 相加。
+  - title: 默认销售额口径
+    text: 用户说“销售额 / 营收 / GMV / 卖了多少钱”时，默认使用 order_payments.payment_value；只有明确说“商品销售额 / 商品金额 / 商品价格”时才使用 order_items.price。
+  - title: 输出列名
+    text: SELECT 的别名使用中文，例如 customer_state AS 州、SUM(payment_value) AS 销售额、date_trunc('month', ...) AS 月份。
   - title: 客户数口径
     text: customer_id 是订单级标识，真实客户数必须用 customer_unique_id。一个 customer_unique_id 可能对应多个 customer_id。
   - title: 取消订单

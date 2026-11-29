@@ -83,8 +83,8 @@ td.empty{color:#9ca3af;font-style:italic}
   header{padding:18px 22px}
   header h1{font-size:22px}
 }
-/* 矮屏压缩模式：一屏放下，内容在卡片内部滚动 */
-@media (max-height:820px){
+/* 矮屏/常见笔记本压缩模式：一屏放下，内容在卡片内部滚动 */
+@media (max-height:1080px){
   body{height:100vh;overflow:hidden}
   header{height:60px;padding:0 24px}
   header h1{font-size:20px}

@@ -50,6 +50,7 @@ talk2query/
 │   ├── main.py                # FastAPI 路由 + 静态页面托管
 │   ├── schema.yaml            # 默认销售 demo 的 schema
 │   ├── schema_olist.yaml      # Olist 电商数据集的 schema
+│   ├── env.py                 # 本地 .env 自动加载
 │   ├── schema_loader.py       # 读取 schema，生成提示词与知识库
 │   ├── schema_validate.py     # 启动时校验 schema
 │   ├── make_demo_data.py      # 生成完全虚构的演示数据
@@ -85,7 +86,7 @@ uvicorn backend.main:app --reload --port 8000
 - 点击「后端自检」可在不调用模型的情况下验证 SQL 校验与 DuckDB 执行
 - 日志分析页：<http://localhost:8000/dashboard>
 
-默认使用 `RuleBasedAdapter`，无需 API Key。接入自己的模型：
+本地运行会自动读取项目根目录的 `.env`；没有 `.env` 时使用 `RuleBasedAdapter`，无需 API Key。接入自己的模型：
 
 ```bash
 export LLM_PROVIDER=openai
@@ -102,6 +103,8 @@ export LLM_BASE_URL=https://api.deepseek.com/v1
 export LLM_MODEL=deepseek-chat
 export LLM_API_KEY=sk-你的key
 ```
+
+> 本地直连模型时可在 `.env` 设置 `LLM_TRUST_ENV=false` 跳过系统代理；需要走代理时设为 `true`。
 
 > 总结由模型生成，可能出现误读。页面会提示「数字以结果表为准」，后端也会限制模型只引用查询结果中的行名和数值，并使用低温度生成。
 

@@ -11,9 +11,11 @@ import os
 import re
 from typing import Dict, List
 
+from .env import load_env
 from .knowledge import SCHEMA
 from .schema_loader import build_sql_system_prompt, templates
 
+load_env()
 SQL_SYSTEM = build_sql_system_prompt()
 
 SUMMARY_SYSTEM = (
@@ -54,7 +56,8 @@ class OpenAICompatibleAdapter:
         self.base_url = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
         self.credential = os.getenv("LLM_API_KEY", "")
         self.model = os.getenv("LLM_MODEL", "gpt-4o-mini")
-        self.client = httpx.Client(timeout=60)
+        trust_env = os.getenv("LLM_TRUST_ENV", "true").lower() not in ("0", "false", "no")
+        self.client = httpx.Client(timeout=60, trust_env=trust_env)
 
     def _chat(self, system: str, user: str, temperature: float = 0.2) -> str:
         resp = self.client.post(
