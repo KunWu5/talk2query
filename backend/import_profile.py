@@ -475,11 +475,13 @@ def build_multi_draft(tables: List[Dict], relationships: List[Dict]) -> Dict:
         rules.extend([
             {"title": "默认销售额口径", "text": "用户说销售额 / 营收 / GMV 时，默认使用 order_payments.payment_value；只有明确说商品销售额 / 商品金额时才使用 order_items.price。"},
             {"title": "取消订单", "text": "统计销售额、订单数时排除 order_status 为 canceled 或 unavailable 的订单。"},
+            {"title": "卖家标识", "text": "sellers 表只有 seller_id、seller_city、seller_state，没有 seller_name。卖家维度必须同时输出 seller_city 和 seller_state；seller_id 是匿名哈希 ID，不要把它当作卖家名称。"},
+            {"title": "评价去重", "text": "order_reviews 是订单级数据，一个订单可能有多条评价；按卖家或商品统计差评率时，先把评价按 order_id 聚合去重，再把 order_items 按 seller_id + order_id 聚合，避免一条评价被多个商品重复计数。"},
         ])
         if "customers" in names and any(c["name"] == "customer_unique_id" for t in tables if t["table_name"] == "customers" for c in t["columns"]):
             metrics.append({"name": "客户数", "description": "客户数 = COUNT(DISTINCT customers.customer_unique_id)", "sql": 'COUNT(DISTINCT c."customer_unique_id")'})
             rules.append({"title": "客户数口径", "text": "customer_id 是订单级标识，真实客户数必须用 customer_unique_id。"})
-        examples = ["各州销售额排行", "各品类的商品销售额", "支付方式分布", "每月订单数和销售额", "平均评价分是多少", "延迟交付率是多少"] + examples
+        examples = ["各州销售额排行", "各品类的商品销售额", "支付方式分布", "每月订单数和销售额", "平均评价分是多少", "差评率最高的卖家有哪些", "延迟交付率是多少"] + examples
     if any(t["table_name"] == "geolocation" or "zip" in t["table_name"] for t in tables):
         rules.append({"title": "邮编明细", "text": "geolocation 这类邮编明细一个邮编可能多行，不要直接 JOIN 后 SUM；如需地图分析，先按邮编聚合。"})
 
