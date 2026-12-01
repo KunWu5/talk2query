@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import re
+import shutil
 import zipfile
 from datetime import date, datetime
 from pathlib import Path
@@ -482,3 +483,20 @@ def load_import(import_id: str) -> Dict:
     if not p.exists():
         raise FileNotFoundError("导入任务不存在，请重新上传")
     return json.loads(p.read_text(encoding="utf-8"))
+
+
+def delete_import(import_id: str) -> None:
+    if not re.fullmatch(r"[a-f0-9]{16}", import_id or ""):
+        raise ValueError("非法导入任务")
+    d = IMPORTS_DIR / import_id
+    if d.exists():
+        shutil.rmtree(d)
+
+
+def cleanup_imports() -> None:
+    """导入目录只做临时中转；确认或取消后清理，启动时再兜底清一次。"""
+    if not IMPORTS_DIR.exists():
+        return
+    for d in IMPORTS_DIR.iterdir():
+        if d.is_dir():
+            shutil.rmtree(d, ignore_errors=True)

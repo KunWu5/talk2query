@@ -16,7 +16,10 @@ from pydantic import BaseModel
 from .audit import finish_query, get_logs, init_audit, start_query
 from .build_db import build as build_database
 from .executor import execute
-from .import_profile import load_import, save_upload, save_upload_bytes, suggest_draft, slugify as table_slug
+from .import_profile import (
+    cleanup_imports, delete_import, load_import, save_upload, save_upload_bytes,
+    suggest_draft, slugify as table_slug,
+)
 from .knowledge import clear_cache as clear_knowledge_cache
 from .knowledge import knowledge, retrieve, schema_text
 from .llm_adapter import create_adapter
@@ -45,6 +48,7 @@ adapter = create_adapter()
 def startup() -> None:
     validate_schema(check_db=True)
     init_audit()
+    cleanup_imports()
 
 
 class AskRequest(BaseModel):
@@ -129,6 +133,15 @@ async def import_upload(filename: str, request: Request) -> Dict:
         raw = await request.body()
         meta = save_upload_bytes(filename, raw)
         return {"status": "ok", **meta}
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
+@app.delete("/api/import/{import_id}")
+def import_delete(import_id: str) -> Dict:
+    try:
+        delete_import(import_id)
+        return {"status": "ok"}
     except Exception as exc:
         return {"status": "error", "error": str(exc)}
 
@@ -282,6 +295,10 @@ def import_confirm(req: ImportConfirmRequest) -> Dict:
         validate_schema(str(sp), check_db=True)
         set_active(profile_slug)
         clear_knowledge_cache()
+        try:
+            delete_import(req.import_id)
+        except Exception:
+            pass
         return {
             "status": "ok",
             "profile": profile_slug,

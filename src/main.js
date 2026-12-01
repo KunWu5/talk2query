@@ -436,10 +436,16 @@ function clearImportResult() {
   $('confirmBtn').disabled = false;
 }
 
+function removeImportTemp(id) {
+  if (id) request(`/api/import/${id}`, { method: 'DELETE' }).catch(() => {});
+}
+
 function clearSelectedFile() {
+  const importId = importState?.import_id;
   clearImportResult();
   $('importFile').value = '';
   updateFileSelection();
+  removeImportTemp(importId);
 }
 
 function resetImportState() {
@@ -455,13 +461,18 @@ function openImport() {
 }
 
 function cancelImport() {
+  const importId = importState?.import_id;
   resetImportState();
   $('importModal').classList.add('hidden');
+  removeImportTemp(importId);
   msg('已取消本次导入。');
 }
 
 function closeImport() {
+  const importId = importState?.import_id;
+  resetImportState();
   $('importModal').classList.add('hidden');
+  removeImportTemp(importId);
 }
 
 function renderImport(data) {
