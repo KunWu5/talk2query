@@ -433,7 +433,6 @@ function renderImport(data) {
   const tbody = $('importColumns').querySelector('tbody');
   tbody.innerHTML = '';
   $('importWarnings').innerHTML = '';
-  $('draftBtn').classList.toggle('hidden', multi);
   $('importTable').classList.toggle('hidden', multi);
   $('importTable').previousElementSibling?.classList?.toggle('hidden', multi);
   $('importRelationsWrap').classList.toggle('hidden', !multi);
@@ -495,13 +494,23 @@ function renderImport(data) {
     });
   }
 
+  renderSuggestions(data);
+}
+
+function renderSuggestions(data) {
   const draft = data.draft || {};
+  const multi = data.kind === 'multi';
   const metrics = (draft.metrics || []).map(x => x.name).filter(Boolean).join('、') || '暂无';
+  const rules = (draft.rules || []).map(x =>
+    `${escapeHtml(x.title || '')}：${escapeHtml(x.text || '')}`
+  ).join('<br>') || '暂无';
   const examples = (draft.examples || []).join(' / ') || '暂无';
   const relCount = (data.relationships || []).length;
   $('importSuggest').innerHTML =
     (multi ? `<b>关系候选</b>：${relCount} 条（确认前请核对）<br>` : '') +
-    `<b>指标建议</b>：${escapeHtml(metrics)}<br><b>示例问题</b>：${escapeHtml(examples)}`;
+    `<b>指标建议</b>：${escapeHtml(metrics)}<br>` +
+    `<b>规则建议</b>：${rules}<br>` +
+    `<b>示例问题</b>：${escapeHtml(examples)}`;
 }
 
 $('importBtn').onclick = openImport;
@@ -547,11 +556,15 @@ $('draftBtn').onclick = async () => {
     });
     if (data.status !== 'ok') throw new Error(data.error || '生成失败');
     importState.draft = data.draft;
-    renderImport(importState);
+    if (importState.kind === 'multi') {
+      renderSuggestions(importState);
+    } else {
+      renderImport(importState);
+    }
     const warnings = data.warnings || [];
     $('importWarnings').innerHTML = warnings.length
       ? `<div class="msg err">${escapeHtml(warnings.join('；'))}</div>`
-      : `<div class="msg ok">大模型建议已应用，请确认字段类型和指标口径。</div>`;
+      : `<div class="msg ok">大模型建议已应用，请确认字段类型、指标和关系。</div>`;
   } catch (e) {
     $('importWarnings').innerHTML = `<div class="msg err">${escapeHtml(e.message)}</div>`;
   } finally {

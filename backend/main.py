@@ -24,7 +24,7 @@ from .profile_store import (
     profile_dir, schema_path, set_active, list_profiles,
     slugify as profile_slug_name,
 )
-from .schema_draft import refine as refine_schema
+from .schema_draft import refine as refine_schema, refine_multi as refine_multi_schema
 from .schema_loader import get_schema as load_schema_config, table_names
 from .schema_validate import validate_schema
 from .sql_guard import validate_sql
@@ -146,7 +146,10 @@ def import_analyze(req: ImportAnalyzeRequest) -> Dict:
 def import_draft(req: ImportDraftRequest) -> Dict:
     try:
         meta = load_import(req.import_id)
-        result = refine_schema(meta, meta["draft"])
+        if meta.get("kind") == "multi":
+            result = refine_multi_schema(meta, meta["draft"])
+        else:
+            result = refine_schema(meta, meta["draft"])
         return {"status": "ok", "import_id": req.import_id, **result}
     except Exception as exc:
         return {"status": "error", "error": str(exc)}
