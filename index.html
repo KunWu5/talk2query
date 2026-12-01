@@ -103,6 +103,7 @@
           <input id="importFile" type="file" accept=".csv,.tsv,.xlsx,.zip" />
           <input id="importProfile" class="import-input" placeholder="数据源名称，例如：订单数据" />
           <button id="analyzeBtn" class="primary">分析文件</button>
+          <button id="cancelImportBtn">取消</button>
         </div>
         <div id="importResult" class="hidden">
           <div id="importMeta" class="meta"></div>
@@ -128,6 +129,7 @@
         </div>
       </div>
       <div id="importFooter" class="import-footer hidden">
+        <button id="cancelImportFooter" class="footer-cancel">取消</button>
         <button id="draftBtn">AI 建议</button>
         <button id="confirmBtn" class="primary">确认导入</button>
       </div>

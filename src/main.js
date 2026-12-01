@@ -330,6 +330,7 @@ $('copySql').onclick = () => {
 /* ---------- 导入数据 ---------- */
 let importState = null;
 let importRelations = [];
+let importAbort = null;
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -410,12 +411,36 @@ $('addRelationBtn').onclick = () => {
   renderRelations();
 };
 
-function openImport() {
-  $('importModal').classList.remove('hidden');
+function resetImportState() {
+  if (importAbort) {
+    importAbort.abort();
+    importAbort = null;
+  }
+  importState = null;
+  importRelations = [];
+  $('importFile').value = '';
+  $('importProfile').value = '';
   $('importResult').classList.add('hidden');
   $('importFooter').classList.add('hidden');
+  $('importRelationsWrap').classList.add('hidden');
   $('importSuggest').textContent = '';
   $('importWarnings').innerHTML = '';
+  $('importColumns').querySelector('tbody').innerHTML = '';
+  $('analyzeBtn').disabled = false;
+  $('analyzeBtn').textContent = '分析文件';
+  $('draftBtn').disabled = false;
+  $('confirmBtn').disabled = false;
+}
+
+function openImport() {
+  resetImportState();
+  $('importModal').classList.remove('hidden');
+}
+
+function cancelImport() {
+  resetImportState();
+  $('importModal').classList.add('hidden');
+  msg('已取消本次导入。');
 }
 
 function closeImport() {
@@ -516,6 +541,8 @@ function renderSuggestions(data) {
 
 $('importBtn').onclick = openImport;
 $('importClose').onclick = closeImport;
+$('cancelImportBtn').onclick = cancelImport;
+$('cancelImportFooter').onclick = cancelImport;
 $('importModal').onclick = (e) => { if (e.target === $('importModal')) closeImport(); };
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('importModal').classList.contains('hidden')) closeImport();
@@ -527,18 +554,21 @@ $('analyzeBtn').onclick = async () => {
   const btn = $('analyzeBtn');
   btn.disabled = true;
   btn.textContent = '分析中…';
+  importAbort = new AbortController();
   try {
     const resp = await fetch(
       `${API_BASE}/api/import/upload?filename=${encodeURIComponent(file.name)}`,
-      { method: 'POST', body: file }
+      { method: 'POST', body: file, signal: importAbort.signal }
     );
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.detail || data.error || `HTTP ${resp.status}`);
     if (data.status !== 'ok') throw new Error(data.error || '分析失败');
     renderImport(data);
   } catch (e) {
+    if (e.name === 'AbortError') return;
     msg('分析失败：' + e.message, 'err');
   } finally {
+    importAbort = null;
     btn.disabled = false;
     btn.textContent = '分析文件';
   }
