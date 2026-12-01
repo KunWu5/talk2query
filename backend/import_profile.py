@@ -470,13 +470,17 @@ def build_multi_draft(tables: List[Dict], relationships: List[Dict]) -> Dict:
             {"name": "实收销售额", "description": "GMV/实收金额 = SUM(order_payments.payment_value)", "sql": 'SUM(p."payment_value")'},
             {"name": "商品销售额", "description": "商品销售额 = SUM(order_items.price)，不含运费", "sql": 'SUM(oi."price")'},
             {"name": "运费", "description": "运费 = SUM(order_items.freight_value)", "sql": 'SUM(oi."freight_value")'},
+            {"name": "商品销量", "description": "订单商品行数 = COUNT(*)；Olist 没有购买数量字段", "sql": 'COUNT(*)'},
             {"name": "订单数", "description": "订单数 = COUNT(DISTINCT orders.order_id)", "sql": 'COUNT(DISTINCT o."order_id")'},
         ] + metrics
         rules.extend([
             {"title": "默认销售额口径", "text": "用户说销售额 / 营收 / GMV 时，默认使用 order_payments.payment_value；只有明确说商品销售额 / 商品金额时才使用 order_items.price。"},
-            {"title": "取消订单", "text": "统计销售额、订单数时排除 order_status 为 canceled 或 unavailable 的订单。"},
-            {"title": "卖家标识", "text": "sellers 表只有 seller_id、seller_city、seller_state，没有 seller_name。卖家维度必须同时输出 seller_city 和 seller_state；seller_id 是匿名哈希 ID，不要把它当作卖家名称。"},
+            {"title": "取消订单", "text": "统计销售额、订单数、支付金额、支付占比时排除 order_status 为 canceled 或 unavailable 的订单；评价类指标默认统计全部评价。"},
+            {"title": "卖家标识", "text": "sellers 表只有 seller_id、seller_city、seller_state，没有 seller_name。卖家维度必须同时输出 seller_id、seller_city 和 seller_state；seller_id 是匿名哈希 ID，不要把它当作卖家名称。"},
+            {"title": "卖家分组", "text": "按卖家统计时必须按 seller_id + seller_city + seller_state 分组；只按城市或州分组会把多个卖家合并，不能回答“哪个卖家”。"},
             {"title": "评价去重", "text": "order_reviews 是订单级数据，一个订单可能有多条评价；按卖家或商品统计差评率时，先把评价按 order_id 聚合去重，再把 order_items 按 seller_id + order_id 聚合，避免一条评价被多个商品重复计数。"},
+            {"title": "销量口径", "text": "Olist 没有购买数量字段，商品销量按 order_items 行数 COUNT(*) 计算；不要用 SUM(order_item_id)，order_item_id 是订单内序号，不是商品件数。"},
+            {"title": "支付占比口径", "text": "支付方式占比、信用卡占比等金额占比，也应排除 order_status 为 canceled 或 unavailable 的订单，和销售额口径保持一致。"},
         ])
         if "customers" in names and any(c["name"] == "customer_unique_id" for t in tables if t["table_name"] == "customers" for c in t["columns"]):
             metrics.append({"name": "客户数", "description": "客户数 = COUNT(DISTINCT customers.customer_unique_id)", "sql": 'COUNT(DISTINCT c."customer_unique_id")'})

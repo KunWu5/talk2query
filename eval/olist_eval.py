@@ -1,0 +1,172 @@
+# -*- coding: utf-8 -*-
+"""Olist 查询评测：用参考 SQL 校验 /api/ask 的 SQL、执行结果和关键数值。
+
+在容器内运行，因为容器内的 DuckDB 版本与当前 profile 一致：
+    python /app/eval/olist_eval.py
+"""
+from __future__ import annotations
+
+import json
+import re
+import time
+import urllib.request
+from typing import Any, Dict, List, Optional
+
+import duckdb
+
+DB = "/app/data/profiles/olist/data.duckdb"
+API = "http://127.0.0.1:8000/api/ask"
+
+VALID = "o.order_status NOT IN ('canceled','unavailable')"
+SELLER_REVIEWS = """
+SELECT s.seller_id, s.seller_city, s.seller_state,
+       COUNT(*) AS 评价数,
+       SUM(CASE WHEN r.review_score <= 2 THEN 1 ELSE 0 END) AS 差评数,
+       ROUND(SUM(CASE WHEN r.review_score <= 2 THEN 1 ELSE 0 END) * 1.0 / COUNT(*), 4) AS 差评率
+FROM (SELECT DISTINCT seller_id, order_id FROM order_items) so
+JOIN sellers s USING(seller_id)
+JOIN (SELECT order_id, AVG(review_score) AS review_score FROM order_reviews GROUP BY 1) r USING(order_id)
+GROUP BY 1, 2, 3
+HAVING COUNT(*) >= 10
+ORDER BY 差评率 DESC, 评价数 DESC
+"""
+
+CASES: List[Dict[str, Any]] = [
+    {"id": "orders", "kind": "scalar", "question": "有效订单总数是多少？",
+     "sql": f"SELECT COUNT(*) AS 订单数 FROM orders o WHERE {VALID}", "tol": 0.001},
+    {"id": "gmv", "kind": "scalar", "question": "总销售额（GMV）是多少？",
+     "sql": f"SELECT SUM(p.payment_value) AS 销售额 FROM order_payments p JOIN orders o USING(order_id) WHERE {VALID}", "tol": 0.005},
+    {"id": "customers", "kind": "scalar", "question": "客户数是多少？",
+     "sql": "SELECT COUNT(DISTINCT customer_unique_id) AS 客户数 FROM customers", "tol": 0.001},
+    {"id": "items_sales", "kind": "scalar", "question": "商品销售额（仅商品价格，不含运费）是多少？",
+     "sql": f"SELECT SUM(oi.price) AS 商品销售额 FROM order_items oi JOIN orders o USING(order_id) WHERE {VALID}", "tol": 0.005},
+    {"id": "aov", "kind": "scalar", "question": "平均客单价是多少？",
+     "sql": f"SELECT SUM(p.payment_value) / COUNT(DISTINCT o.order_id) AS 客单价 FROM order_payments p JOIN orders o USING(order_id) WHERE {VALID}", "tol": 0.01},
+    {"id": "monthly", "kind": "rows", "question": "每月的有效订单数和销售额分别是多少？",
+     "sql": f"SELECT strftime(o.order_purchase_timestamp, '%Y-%m') AS 月份, COUNT(DISTINCT o.order_id) AS 订单数, SUM(p.payment_value) AS 销售额 FROM orders o JOIN order_payments p USING(order_id) WHERE {VALID} GROUP BY 1 ORDER BY 1", "rows": 24},
+    {"id": "state_sales", "kind": "top", "question": "各州销售额排行是怎样的？",
+     "num": 1, "sql": f"SELECT c.customer_state AS 州, SUM(p.payment_value) AS 销售额 FROM orders o JOIN customers c USING(customer_id) JOIN order_payments p USING(order_id) WHERE {VALID} GROUP BY 1 ORDER BY 销售额 DESC", "label": 0},
+    {"id": "category_sales", "kind": "top", "question": "各品类商品销售额排行是怎样的？",
+     "num": 1, "sql": f"SELECT COALESCE(t.product_category_name_english, p.product_category_name) AS 品类, SUM(oi.price) AS 销售额 FROM order_items oi JOIN orders o USING(order_id) JOIN products p USING(product_id) LEFT JOIN product_category_name_translation t USING(product_category_name) WHERE {VALID} GROUP BY 1 ORDER BY 销售额 DESC", "label": 0},
+    {"id": "payment", "kind": "top", "question": "各支付方式的支付金额和笔数是多少？",
+     "num": 2, "sql": f"SELECT p.payment_type AS 支付方式, COUNT(*) AS 支付笔数, SUM(p.payment_value) AS 支付金额 FROM order_payments p JOIN orders o USING(order_id) WHERE {VALID} GROUP BY 1 ORDER BY 支付金额 DESC", "label": 0},
+    {"id": "review_avg", "kind": "scalar", "question": "平均评价分是多少？",
+     "sql": "SELECT AVG(review_score) AS 平均评分 FROM order_reviews", "tol": 0.005},
+    {"id": "bad_rate", "kind": "scalar", "question": "差评率是多少？",
+     "sql": "SELECT SUM(CASE WHEN review_score <= 2 THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS 差评率 FROM order_reviews", "tol": 0.005},
+    {"id": "cancel_rate", "kind": "scalar", "question": "取消订单占比是多少？",
+     "sql": "SELECT SUM(CASE WHEN order_status='canceled' THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS 取消率 FROM orders", "tol": 0.01},
+    {"id": "freight", "kind": "scalar", "question": "运费总额是多少？",
+     "sql": f"SELECT SUM(oi.freight_value) AS 运费总额 FROM order_items oi JOIN orders o USING(order_id) WHERE {VALID}", "tol": 0.005},
+    {"id": "ontime", "kind": "scalar", "question": "准时交付率是多少？",
+     "sql": "SELECT SUM(CASE WHEN order_delivered_customer_date <= order_estimated_delivery_date THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS 准时交付率 FROM orders WHERE order_status='delivered' AND order_delivered_customer_date IS NOT NULL", "tol": 0.005},
+    {"id": "delivery_days", "kind": "scalar", "question": "平均交付天数是多少？",
+     "sql": "SELECT AVG(EXTRACT(EPOCH FROM (order_delivered_customer_date - order_purchase_timestamp)) / 86400.0) AS 平均交付天数 FROM orders WHERE order_status='delivered' AND order_delivered_customer_date IS NOT NULL", "tol": 0.01},
+    {"id": "seller_bad_rate", "kind": "top", "question": "至少有 10 条评价的卖家中，差评率最高的是谁？", "sql": SELLER_REVIEWS, "label": 1, "num": 5},
+    {"id": "top_seller_reviews", "kind": "top", "question": "评价订单数最多的卖家是谁？", "sql": SELLER_REVIEWS.replace("ORDER BY 差评率 DESC, 评价数 DESC", "ORDER BY 评价数 DESC"), "label": 1, "num": 3},
+    {"id": "customer_state_orders", "kind": "top", "question": "订单数最多的客户州是哪个？",
+     "num": 1, "sql": f"SELECT c.customer_state AS 州, COUNT(DISTINCT o.order_id) AS 订单数 FROM orders o JOIN customers c USING(customer_id) WHERE {VALID} GROUP BY 1 ORDER BY 订单数 DESC", "label": 0},
+    {"id": "category_items", "kind": "top", "question": "销量最高的商品品类是什么？",
+     "num": 1, "sql": f"SELECT COALESCE(t.product_category_name_english, p.product_category_name) AS 品类, COUNT(*) AS 销量 FROM order_items oi JOIN orders o USING(order_id) JOIN products p USING(product_id) LEFT JOIN product_category_name_translation t USING(product_category_name) WHERE {VALID} GROUP BY 1 ORDER BY 销量 DESC", "label": 0},
+    {"id": "card_share", "kind": "scalar", "question": "信用卡支付金额占比是多少？",
+     "sql": f"SELECT SUM(CASE WHEN payment_type='credit_card' THEN payment_value ELSE 0 END) * 1.0 / SUM(payment_value) AS 信用卡支付占比 FROM order_payments p JOIN orders o USING(order_id) WHERE {VALID}", "tol": 0.005},
+]
+
+
+def number(v: Any) -> Optional[float]:
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, str):
+        s = v.replace(",", "").replace("%", "").strip()
+        try:
+            return float(s)
+        except ValueError:
+            return None
+    return None
+
+
+def norm_percent(value: float, expected: float) -> float:
+    if expected and abs(expected) <= 1 and abs(value / expected - 100) < 1:
+        return value / 100
+    return value
+
+
+def api_ask(question: str) -> Dict[str, Any]:
+    body = json.dumps({"question": question}, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(API, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def check(case: Dict[str, Any], ref_rows: List[tuple], answer: Dict[str, Any]) -> tuple[bool, str]:
+    rows = answer.get("rows") or []
+    if answer.get("status") != "ok":
+        return False, f"接口失败：{answer.get('error', '')}"
+    if case["kind"] == "rows":
+        return (len(rows) == case["rows"], f"返回 {len(rows)} 行，期望 {case['rows']} 行")
+    if not rows:
+        return False, "没有返回行"
+    first = ref_rows[0]
+    exp_nums = [number(x) for x in first if number(x) is not None]
+    if not exp_nums:
+        return False, "参考结果没有数值"
+    idx = case.get("num")
+    expected = number(first[idx]) if idx is not None and idx < len(first) else None
+    if expected is None:
+        expected = exp_nums[0]
+
+    if case["kind"] == "top":
+        label = str(first[case["label"]]).lower()
+        target = next((r for r in rows if any(label in str(v).lower() for v in r.values())), rows[0])
+        vals = [number(v) for v in target.values() if number(v) is not None]
+        if not vals:
+            return False, "答案没有数值"
+        tol = max(abs(expected) * case.get("tol", 0.005), 0.01)
+        got = next((norm_percent(v, expected) for v in vals if abs(norm_percent(v, expected) - expected) <= tol), vals[0])
+        ok = abs(got - expected) <= tol
+        return ok, f"期望 {label} / {expected:.4f}，实际 {target} / {got:.4f}"
+
+    vals = [number(v) for v in rows[0].values() if number(v) is not None]
+    if not vals:
+        return False, "答案没有数值"
+    tol = max(abs(expected) * case["tol"], 0.01)
+    got = next((norm_percent(v, expected) for v in vals if abs(norm_percent(v, expected) - expected) <= tol), vals[0])
+    ok = abs(got - expected) <= tol
+    return ok, f"期望 {expected:.4f}，实际 {got:.4f}"
+
+
+def main() -> None:
+    db = duckdb.connect(DB, read_only=True)
+    passed = 0
+    failed: List[str] = []
+    results = []
+    for i, case in enumerate(CASES, 1):
+        t0 = time.time()
+        ref_rows = db.execute(case["sql"]).fetchall()
+        try:
+            answer = api_ask(case["question"])
+            ok, detail = check(case, ref_rows, answer)
+        except Exception as exc:
+            answer, ok, detail = {}, False, f"请求异常：{exc}"
+        elapsed = time.time() - t0
+        if ok:
+            passed += 1
+        else:
+            failed.append(case["id"])
+        results.append({
+            "id": case["id"], "question": case["question"], "ok": ok,
+            "detail": detail, "elapsed": round(elapsed, 2),
+            "sql": (answer.get("sql") or "")[:500],
+        })
+        print(f"[{'PASS' if ok else 'FAIL'}] {i:02d} {case['id']}: {detail}  ({elapsed:.1f}s)")
+    print("\n" + "=" * 60)
+    print(f"通过 {passed}/{len(CASES)}")
+    if failed:
+        print("失败：" + "、".join(failed))
+    print(json.dumps({"passed": passed, "total": len(CASES), "failed": failed, "results": results}, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
