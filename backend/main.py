@@ -157,6 +157,32 @@ def api_profiles() -> Dict:
     return {"status": "ok", "profiles": list_profiles()}
 
 
+@app.post("/api/profiles/{name}/activate")
+def api_profile_activate(name: str) -> Dict:
+    try:
+        set_active(name)
+        clear_knowledge_cache()
+        return {
+            "status": "ok",
+            "profile": profile_slug_name(name),
+            "tables": table_names(),
+            "config": load_schema_config(),
+        }
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
+@app.delete("/api/profiles/{name}")
+def api_profile_delete(name: str) -> Dict:
+    try:
+        from .profile_store import delete_profile
+        delete_profile(name)
+        clear_knowledge_cache()
+        return {"status": "ok", "profiles": list_profiles()}
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
 @app.post("/api/import/confirm")
 def import_confirm(req: ImportConfirmRequest) -> Dict:
     try:
@@ -206,7 +232,17 @@ def import_confirm(req: ImportConfirmRequest) -> Dict:
                     },
                 })
             base["tables"] = built
-            base["relationships"] = req.relationships or base.get("relationships", [])
+            rels = req.relationships or base.get("relationships", [])
+            by_table = {t["name"]: {c["name"] for c in t["columns"]} for t in built}
+            for rel in rels:
+                parts = [p.strip() for p in str(rel).split("=")]
+                if len(parts) != 2:
+                    raise ValueError(f"关系格式错误：{rel}")
+                for side in parts:
+                    bits = side.split(".", 1)
+                    if len(bits) != 2 or bits[0] not in by_table or bits[1] not in by_table[bits[0]]:
+                        raise ValueError(f"关系字段不存在：{side}")
+            base["relationships"] = rels
             row_count = sum(int(t["row_count"]) for t in meta.get("tables", []))
         else:
             table = table_slug(req.table_name or meta["table_name"])

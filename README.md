@@ -204,16 +204,18 @@ SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app -
 1. 选择文件
 2. 自动分析字段类型、空值、样例值；ZIP 会列出所有表
 3. 单表可点 **AI 建议**，让大模型补充指标、规则和示例问题
-4. 核对字段类型、表名和关系候选
+4. 核对字段类型、表名和关系候选；多表可以删除或新增关系
 5. 自动生成 `data/profiles/<name>/schema.yaml` 与 `data/profiles/<name>/data.duckdb`
 6. 当前服务立即切换到新数据源，不需要新开端口
+
+右上角 **数据源** 可以查看所有导入的 profile，切换或删除；删除当前数据源会自动回到默认 schema。
 
 导入的数据和 profile 都在 `data/` 下，已被 `.gitignore` 忽略，不会上传。
 
 Docker 运行时会把 `./data` 挂载到容器里，所以导入的 profile 在重启后仍然存在。
 
 > 当前 ZIP 支持 CSV/XLSX 文件，暂不支持子目录和 Excel 多 sheet。  
-> 多表关系为同名键候选，必须人工确认。  
+> 多表关系为同名键候选，确认前可以手动删除或新增。  
 > 如果启动时设置了 `SCHEMA_PATH`，页面切换只在本次运行有效；重启后会回到 `SCHEMA_PATH` 指定的 schema。
 
 ## 使用 Olist 公开数据集

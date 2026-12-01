@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from pathlib import Path
 from typing import Dict, List
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES_DIR = ROOT / "data" / "profiles"
@@ -61,16 +64,43 @@ def set_active(name: str) -> Path:
     return p
 
 
-def list_profiles() -> List[Dict[str, str]]:
-    out: List[Dict[str, str]] = []
+def clear_active() -> None:
+    if ACTIVE_FILE.exists():
+        ACTIVE_FILE.unlink()
+    from .schema_loader import set_runtime_schema
+    set_runtime_schema(None)
+
+
+def delete_profile(name: str) -> None:
+    d = profile_dir(name)
+    if not d.exists():
+        raise FileNotFoundError(f"profile 不存在：{name}")
+    if get_active() == d.name:
+        clear_active()
+    shutil.rmtree(d)
+
+
+def profile_summary(d: Path) -> Dict:
+    schema = {}
+    try:
+        schema = yaml.safe_load((d / "schema.yaml").read_text(encoding="utf-8")) or {}
+    except Exception:
+        pass
+    db = d / "data.duckdb"
+    return {
+        "name": d.name,
+        "schema": str(d / "schema.yaml"),
+        "active": d.name == get_active(),
+        "tables": len(schema.get("tables") or []),
+        "db_size": db.stat().st_size if db.exists() else 0,
+    }
+
+
+def list_profiles() -> List[Dict]:
+    out: List[Dict] = []
     if not PROFILES_DIR.exists():
         return out
-    active = get_active()
     for d in sorted(PROFILES_DIR.iterdir()):
         if d.is_dir() and (d / "schema.yaml").exists():
-            out.append({
-                "name": d.name,
-                "schema": str(d / "schema.yaml"),
-                "active": "true" if d.name == active else "false",
-            })
+            out.append(profile_summary(d))
     return out

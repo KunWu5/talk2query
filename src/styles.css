@@ -101,6 +101,25 @@ td.empty{color:#9ca3af;font-style:italic}
 .import-suggest b{color:#374151}
 #importWarnings .msg{margin:8px 0 0}
 .import-overlay .msg{text-align:left}
+.import-relations{margin-top:12px;border-top:1px dashed #e5e7eb;padding-top:10px}
+.import-subhead{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#374151;font-weight:600;margin-bottom:8px}
+.import-subhead button{padding:5px 10px;font-size:12px}
+.rel-row{display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+.rel-row select{padding:5px 7px;font-size:12px;border-radius:6px;max-width:180px}
+.rel-eq{color:#9ca3af;font-size:12px}
+.rel-remove{border:0;background:transparent;color:#9ca3af;font-size:18px;padding:0 4px}
+.rel-remove:hover{color:var(--red);background:transparent}
+.profile-panel{width:min(720px,100%)}
+.profiles-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.profile-item{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.profile-item.active{border-color:#bfdbfe;background:#f8fbff}
+.profile-main{flex:1;min-width:0}
+.profile-name{font-size:14px;font-weight:600;color:#111827;display:flex;align-items:center;gap:8px}
+.profile-meta{font-size:12px;color:#9ca3af;margin-top:2px}
+.profile-actions{display:flex;gap:6px;flex:none}
+.profile-actions button{padding:5px 10px;font-size:12px}
+.profile-badge{font-size:11px;color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:999px;padding:1px 7px;font-weight:500}
+@media (max-width:640px){.profile-item{align-items:flex-start;flex-wrap:wrap}.profile-actions{width:100%;justify-content:flex-end}}
 
 @media (max-width:1300px){
   .layout{grid-template-columns:220px minmax(0,1fr) 360px;gap:14px;padding:14px}

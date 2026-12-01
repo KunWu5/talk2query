@@ -329,10 +329,86 @@ $('copySql').onclick = () => {
 
 /* ---------- 导入数据 ---------- */
 let importState = null;
+let importRelations = [];
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+
+function tableByName(name) {
+  return (importState?.tables || []).find(t => t.table_name === name);
+}
+
+function firstColumn(tableName) {
+  return tableByName(tableName)?.columns?.[0]?.name || '';
+}
+
+function makeSelect(options, value, onChange) {
+  const sel = document.createElement('select');
+  options.forEach(v => {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = v;
+    if (v === value) o.selected = true;
+    sel.appendChild(o);
+  });
+  sel.onchange = () => onChange(sel.value);
+  return sel;
+}
+
+function renderRelations() {
+  const box = $('importRelations');
+  box.innerHTML = '';
+  if (!importRelations.length) {
+    const empty = document.createElement('div');
+    empty.className = 'profile-meta';
+    empty.textContent = '暂无关系候选，可以手动添加。';
+    box.appendChild(empty);
+    return;
+  }
+  importRelations.forEach((rel, idx) => {
+    const row = document.createElement('div');
+    row.className = 'rel-row';
+    const tables = (importState?.tables || []).map(t => t.table_name);
+    const leftTable = makeSelect(tables, rel.left, v => {
+      rel.left = v;
+      rel.column = firstColumn(v);
+      renderRelations();
+    });
+    const leftCol = makeSelect((tableByName(rel.left)?.columns || []).map(c => c.name), rel.column,
+      v => { rel.column = v; });
+    const rightTable = makeSelect(tables, rel.right, v => {
+      rel.right = v;
+      rel.rightColumn = firstColumn(v);
+      renderRelations();
+    });
+    const rightCol = makeSelect((tableByName(rel.right)?.columns || []).map(c => c.name), rel.rightColumn,
+      v => { rel.rightColumn = v; });
+    const eq = document.createElement('span');
+    eq.className = 'rel-eq';
+    eq.textContent = '=';
+    const remove = document.createElement('button');
+    remove.className = 'rel-remove';
+    remove.textContent = '×';
+    remove.title = '删除关系';
+    remove.onclick = () => {
+      importRelations.splice(idx, 1);
+      renderRelations();
+    };
+    row.append(leftTable, leftCol, eq, rightTable, rightCol, remove);
+    box.appendChild(row);
+  });
+}
+
+$('addRelationBtn').onclick = () => {
+  const tables = (importState?.tables || []).map(t => t.table_name);
+  if (tables.length < 2) { msg('至少需要两张表才能添加关系。', 'err'); return; }
+  importRelations.push({
+    left: tables[0], column: firstColumn(tables[0]),
+    right: tables[1], rightColumn: firstColumn(tables[1])
+  });
+  renderRelations();
+};
 
 function openImport() {
   $('importModal').classList.remove('hidden');
@@ -360,8 +436,13 @@ function renderImport(data) {
   $('draftBtn').classList.toggle('hidden', multi);
   $('importTable').classList.toggle('hidden', multi);
   $('importTable').previousElementSibling?.classList?.toggle('hidden', multi);
+  $('importRelationsWrap').classList.toggle('hidden', !multi);
 
   if (multi) {
+    importRelations = (data.relationships || []).map(r => ({
+      left: r.left, column: r.column, right: r.right, rightColumn: r.column
+    }));
+    renderRelations();
     $('importMeta').textContent =
       `文件：${data.filename}　表：${(data.tables || []).length}　总行数：${data.row_count}`;
     head.innerHTML = '<tr><th>表</th><th>行数</th><th>字段数</th><th>候选关系</th></tr>';
@@ -491,9 +572,9 @@ $('confirmBtn').onclick = async () => {
     name: t.table_name,
     columns: (t.columns || []).map(c => ({ name: c.name, type: c.type }))
   })) : null;
-  const relationships = multi ? (importState.relationships || []).map(r =>
-    `${r.left}.${r.column} = ${r.right}.${r.column}`
-  ) : null;
+  const relationships = multi ? importRelations
+    .filter(r => r.left && r.column && r.right && r.rightColumn)
+    .map(r => `${r.left}.${r.column} = ${r.right}.${r.rightColumn}`) : null;
   const draft = importState.draft || {};
   const btn = $('confirmBtn');
   btn.disabled = true;
@@ -528,5 +609,109 @@ $('confirmBtn').onclick = async () => {
     btn.textContent = '确认导入';
   }
 };
+
+/* ---------- 数据源管理 ---------- */
+function fmtSize(n) {
+  if (!n) return '0 B';
+  if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
+  return (n / 1024 / 1024).toFixed(1) + ' MB';
+}
+
+async function loadProfiles() {
+  const box = $('profilesList');
+  box.innerHTML = '<div class="profile-meta">加载中…</div>';
+  try {
+    const data = await request('/api/profiles');
+    const profiles = data.profiles || [];
+    $('profilesCount').textContent = `${profiles.length} 个数据源`;
+    box.innerHTML = '';
+    if (!profiles.length) {
+      box.innerHTML = '<div class="profile-meta">还没有导入过数据源。</div>';
+      return;
+    }
+    profiles.forEach(p => {
+      const item = document.createElement('div');
+      item.className = 'profile-item' + (p.active ? ' active' : '');
+      const main = document.createElement('div');
+      main.className = 'profile-main';
+      const name = document.createElement('div');
+      name.className = 'profile-name';
+      name.textContent = p.name;
+      if (p.active) {
+        const badge = document.createElement('span');
+        badge.className = 'profile-badge';
+        badge.textContent = '当前';
+        name.appendChild(badge);
+      }
+      const meta = document.createElement('div');
+      meta.className = 'profile-meta';
+      meta.textContent = `${p.tables} 张表 · ${fmtSize(p.db_size)}`;
+      main.append(name, meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'profile-actions';
+      if (!p.active) {
+        const sw = document.createElement('button');
+        sw.textContent = '切换';
+        sw.onclick = () => activateProfile(p.name, sw);
+        actions.appendChild(sw);
+      }
+      const del = document.createElement('button');
+      del.textContent = '删除';
+      del.onclick = () => deleteProfile(p.name, del);
+      actions.appendChild(del);
+      item.append(main, actions);
+      box.appendChild(item);
+    });
+  } catch (e) {
+    box.innerHTML = `<div class="msg err">${escapeHtml(e.message)}</div>`;
+  }
+}
+
+async function activateProfile(name, btn) {
+  btn.disabled = true;
+  try {
+    const data = await request(`/api/profiles/${encodeURIComponent(name)}/activate`, { method: 'POST' });
+    if (data.status !== 'ok') throw new Error(data.error || '切换失败');
+    await loadMeta();
+    resetPanels();
+    $('profilesModal').classList.add('hidden');
+    msg(`已切换到数据源「${name}」。`);
+  } catch (e) {
+    msg('切换失败：' + e.message, 'err');
+    btn.disabled = false;
+  }
+}
+
+async function deleteProfile(name, btn) {
+  if (!window.confirm(`确定删除数据源「${name}」？本地 schema 和 DuckDB 文件会一起删除。`)) return;
+  btn.disabled = true;
+  try {
+    const data = await request(`/api/profiles/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    if (data.status !== 'ok') throw new Error(data.error || '删除失败');
+    await loadProfiles();
+    await loadMeta();
+    resetPanels();
+    msg(`已删除数据源「${name}」。`);
+  } catch (e) {
+    msg('删除失败：' + e.message, 'err');
+    btn.disabled = false;
+  }
+}
+
+$('profilesBtn').onclick = () => {
+  $('profilesModal').classList.remove('hidden');
+  loadProfiles();
+};
+$('profilesClose').onclick = () => $('profilesModal').classList.add('hidden');
+$('profilesRefresh').onclick = loadProfiles;
+$('profilesModal').onclick = (e) => {
+  if (e.target === $('profilesModal')) $('profilesModal').classList.add('hidden');
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('profilesModal').classList.contains('hidden')) {
+    $('profilesModal').classList.add('hidden');
+  }
+});
 
 await loadMeta();

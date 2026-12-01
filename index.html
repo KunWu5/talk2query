@@ -10,6 +10,7 @@
   <header>
     <div><h1>语询 Talk2Query</h1><span class="sub">LLM 驱动的自然语言查询工作台</span></div>
     <div class="top-actions">
+      <button id="profilesBtn" class="top-btn">数据源</button>
       <button id="importBtn" class="top-btn">导入数据</button>
       <a class="top-link" href="/dashboard" target="_blank">日志分析</a>
       <span id="backendStatus" class="status">后端连接中…</span>
@@ -111,6 +112,13 @@
               <tbody></tbody>
             </table>
           </div>
+          <div id="importRelationsWrap" class="import-relations hidden">
+            <div class="import-subhead">
+              <span>表关系候选（可删除或新增）</span>
+              <button id="addRelationBtn">添加关系</button>
+            </div>
+            <div id="importRelations"></div>
+          </div>
           <div class="import-row import-row-bottom">
             <label class="import-label">表名</label>
             <input id="importTable" class="import-input" />
@@ -120,6 +128,25 @@
           <div id="importSuggest" class="import-suggest"></div>
           <div id="importWarnings"></div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="profilesModal" class="import-overlay hidden">
+    <div class="import-panel profile-panel">
+      <div class="import-head">
+        <div>
+          <h3>数据源</h3>
+          <p>切换、查看或删除本地导入的 profile。</p>
+        </div>
+        <button id="profilesClose" class="icon-btn" aria-label="关闭">×</button>
+      </div>
+      <div class="import-body">
+        <div class="import-subhead">
+          <span id="profilesCount">0 个数据源</span>
+          <button id="profilesRefresh">刷新</button>
+        </div>
+        <div id="profilesList" class="profiles-list"></div>
       </div>
     </div>
   </div>
