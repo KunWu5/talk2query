@@ -100,10 +100,12 @@
       <div class="import-body">
         <div class="import-row">
           <label class="import-label">数据文件</label>
-          <input id="importFile" type="file" accept=".csv,.tsv,.xlsx,.zip" />
+          <input id="importFile" type="file" class="file-input" accept=".csv,.tsv,.xlsx,.zip" />
+          <label class="file-pick" for="importFile">选择文件</label>
+          <span id="importFileName" class="file-name">未选择文件</span>
+          <button id="clearImportFile" class="file-clear hidden" type="button" title="移除文件">×</button>
           <input id="importProfile" class="import-input" placeholder="数据源名称，例如：订单数据" />
           <button id="analyzeBtn" class="primary">分析文件</button>
-          <button id="cancelImportBtn">取消</button>
         </div>
         <div id="importResult" class="hidden">
           <div id="importMeta" class="meta"></div>

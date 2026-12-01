@@ -411,15 +411,19 @@ $('addRelationBtn').onclick = () => {
   renderRelations();
 };
 
-function resetImportState() {
+function updateFileSelection() {
+  const file = $('importFile').files?.[0];
+  $('importFileName').textContent = file ? file.name : '未选择文件';
+  $('clearImportFile').classList.toggle('hidden', !file);
+}
+
+function clearImportResult() {
   if (importAbort) {
     importAbort.abort();
     importAbort = null;
   }
   importState = null;
   importRelations = [];
-  $('importFile').value = '';
-  $('importProfile').value = '';
   $('importResult').classList.add('hidden');
   $('importFooter').classList.add('hidden');
   $('importRelationsWrap').classList.add('hidden');
@@ -430,6 +434,19 @@ function resetImportState() {
   $('analyzeBtn').textContent = '分析文件';
   $('draftBtn').disabled = false;
   $('confirmBtn').disabled = false;
+}
+
+function clearSelectedFile() {
+  clearImportResult();
+  $('importFile').value = '';
+  updateFileSelection();
+}
+
+function resetImportState() {
+  clearImportResult();
+  $('importFile').value = '';
+  $('importProfile').value = '';
+  updateFileSelection();
 }
 
 function openImport() {
@@ -541,8 +558,12 @@ function renderSuggestions(data) {
 
 $('importBtn').onclick = openImport;
 $('importClose').onclick = closeImport;
-$('cancelImportBtn').onclick = cancelImport;
 $('cancelImportFooter').onclick = cancelImport;
+$('clearImportFile').onclick = clearSelectedFile;
+$('importFile').addEventListener('change', () => {
+  clearImportResult();
+  updateFileSelection();
+});
 $('importModal').onclick = (e) => { if (e.target === $('importModal')) closeImport(); };
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('importModal').classList.contains('hidden')) closeImport();
