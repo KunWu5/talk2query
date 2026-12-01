@@ -191,22 +191,29 @@ SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app -
 
 > `backend/eval/questions.json` 的 60 题是针对当前日化数据的，换表后需要按新 schema 重新准备评测题。
 
-## 页面导入数据（单表 MVP）
+## 页面导入数据（CSV / Excel / ZIP）
 
-首页右上角新增 **导入数据**，可以在不重启服务的情况下导入一张 CSV / Excel：
+首页右上角新增 **导入数据**，可以在不重启服务的情况下导入：
+
+- 单个 CSV / Excel：单表导入
+- ZIP：一次导入多张 CSV / Excel 表，并推断候选关系
+- Olist 的 `archive.zip` 可以直接导入
+
+流程：
 
 1. 选择文件
-2. 自动分析字段类型、空值、样例值
-3. 可点 **AI 建议**，让大模型补充指标、规则和示例问题
-4. 确认真实字段类型和表名
+2. 自动分析字段类型、空值、样例值；ZIP 会列出所有表
+3. 单表可点 **AI 建议**，让大模型补充指标、规则和示例问题
+4. 核对字段类型、表名和关系候选
 5. 自动生成 `data/profiles/<name>/schema.yaml` 与 `data/profiles/<name>/data.duckdb`
-6. 当前服务立即切换到新数据源
+6. 当前服务立即切换到新数据源，不需要新开端口
 
 导入的数据和 profile 都在 `data/` 下，已被 `.gitignore` 忽略，不会上传。
 
 Docker 运行时会把 `./data` 挂载到容器里，所以导入的 profile 在重启后仍然存在。
 
-> 当前 MVP 只支持单表。Olist 这类多文件 / 多表数据集还需要下一阶段的关系推断。  
+> 当前 ZIP 支持 CSV/XLSX 文件，暂不支持子目录和 Excel 多 sheet。  
+> 多表关系为同名键候选，必须人工确认。  
 > 如果启动时设置了 `SCHEMA_PATH`，页面切换只在本次运行有效；重启后会回到 `SCHEMA_PATH` 指定的 schema。
 
 ## 使用 Olist 公开数据集
@@ -267,7 +274,7 @@ SCHEMA_PATH=backend/schema_olist.yaml uvicorn backend.main:app --reload --port 8
 
 Olist 的表关系、指标口径和 SQL 模板都写在 `backend/schema_olist.yaml` 里，默认的 `schema.yaml` 不受影响。
 
-> Olist 是多表数据集，暂不能通过首页的单表导入按钮完成；上面的 8001 只是独立启动 Olist profile 的方式。等多表导入做完后，也可以在 8000 同一个页面切换。
+> Olist 是多表数据集，推荐直接在 8000 首页上传 `archive.zip`，由多表导入自动识别 9 张表并推断关系。上面的 8001 只是独立启动 Olist profile 的备用方式，可以不用。
 
 ## 数据说明
 

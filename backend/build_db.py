@@ -84,6 +84,41 @@ def load_schema(path: Path):
         return yaml.safe_load(f)
 
 
+def _ident(name: str) -> str:
+    return '"' + str(name).replace('"', '""') + '"'
+
+
+def _sql_path(path: Path) -> str:
+    return path.as_posix().replace("'", "''")
+
+
+def _build_csv_table(con, name: str, file_path: Path, cols: list) -> None:
+    """CSV 走 DuckDB 原生读取，百万行也不会逐行 executemany。"""
+    exprs = []
+    for c in cols:
+        col = _ident(c["name"])
+        typ = c.get("type", "text")
+        if typ in ("text", "string"):
+            exprs.append(f"{col}")
+        elif typ in ("integer", "int"):
+            exprs.append(f"TRY_CAST(NULLIF(TRIM({col}), '') AS BIGINT) AS {col}")
+        elif typ in ("number", "float"):
+            exprs.append(f"TRY_CAST(NULLIF(TRIM({col}), '') AS DOUBLE) AS {col}")
+        elif typ == "date":
+            exprs.append(f"TRY_CAST(NULLIF(TRIM({col}), '') AS DATE) AS {col}")
+        elif typ == "timestamp":
+            exprs.append(f"TRY_CAST(NULLIF(TRIM({col}), '') AS TIMESTAMP) AS {col}")
+        else:
+            exprs.append(f"{col}")
+    delim = ", DELIM='\\t'" if file_path.suffix.lower() == ".tsv" else ""
+    select_sql = ", ".join(exprs)
+    con.execute(
+        f'CREATE TABLE {_ident(name)} AS '
+        f"SELECT {select_sql} FROM read_csv_auto("
+        f"'{_sql_path(file_path)}', HEADER=TRUE, ALL_VARCHAR=TRUE{delim})"
+    )
+
+
 def _open_source(file_path: Path, sheet: str | None):
     """返回 (需要关闭的对象, 表头, 行迭代器)。"""
     suffix = file_path.suffix.lower()
@@ -116,12 +151,22 @@ def build(schema: dict, out_path: Path, mask_pii: bool = False):
             name = table["name"]
             cols = table["columns"]
             col_defs = ", ".join(f'"{c["name"]}" {TYPE_MAP.get(c.get("type", "text"), "TEXT")}' for c in cols)
-            con.execute(f'CREATE TABLE "{name}" ({col_defs})')
 
             src = table.get("source", {})
             file_path = ROOT / src.get("file", "")
             if not file_path.exists():
                 raise FileNotFoundError(f"数据文件不存在：{file_path}")
+
+            # CSV/TSV 走 DuckDB 原生批量读取；Excel 仍走 openpyxl。
+            if file_path.suffix.lower() in (".csv", ".tsv", ".txt") and not (
+                mask_pii and any(c.get("pii") for c in cols)
+            ):
+                _build_csv_table(con, name, file_path, cols)
+                count = con.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0]
+                print(f"{name}: {count} rows")
+                continue
+
+            con.execute(f'CREATE TABLE "{name}" ({col_defs})')
             handle, header, rows = _open_source(file_path, src.get("sheet"))
             try:
                 idx = {c["name"]: header.index(c["name"]) for c in cols if c["name"] in header}

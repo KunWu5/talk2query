@@ -1,12 +1,13 @@
 """FastAPI 服务：RAG + SQL 校验 + 服务端执行 + 审计。"""
 from __future__ import annotations
 
+import copy
 import shutil
 from pathlib import Path
 from typing import Dict, List, Optional
 
 import yaml
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -15,7 +16,7 @@ from pydantic import BaseModel
 from .audit import finish_query, get_logs, init_audit, start_query
 from .build_db import build as build_database
 from .executor import execute
-from .import_profile import load_import, save_upload, suggest_draft, slugify as table_slug
+from .import_profile import load_import, save_upload, save_upload_bytes, suggest_draft, slugify as table_slug
 from .knowledge import clear_cache as clear_knowledge_cache
 from .knowledge import knowledge, retrieve, schema_text
 from .llm_adapter import create_adapter
@@ -63,11 +64,13 @@ class ImportDraftRequest(BaseModel):
 class ImportConfirmRequest(BaseModel):
     import_id: str
     profile_name: str
-    table_name: str
-    columns: List[Dict]
+    table_name: str = ""
+    columns: List[Dict] = []
     metrics: List[Dict] = []
     rules: List[Dict] = []
     examples: List[str] = []
+    tables: Optional[List[Dict]] = None
+    relationships: Optional[List[str]] = None
 
 
 @app.get("/health")
@@ -119,6 +122,17 @@ def selftest() -> Dict:
         return {"status": "error", "sql": sql, "error": str(exc)}
 
 
+@app.post("/api/import/upload")
+async def import_upload(filename: str, request: Request) -> Dict:
+    """原始二进制上传，适合 ZIP；避免 base64 把 130MB 变成 170MB。"""
+    try:
+        raw = await request.body()
+        meta = save_upload_bytes(filename, raw)
+        return {"status": "ok", **meta}
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
 @app.post("/api/import/analyze")
 def import_analyze(req: ImportAnalyzeRequest) -> Dict:
     try:
@@ -147,39 +161,81 @@ def api_profiles() -> Dict:
 def import_confirm(req: ImportConfirmRequest) -> Dict:
     try:
         meta = load_import(req.import_id)
-        profile_slug = profile_slug_name(req.profile_name or req.table_name)
-        table = table_slug(req.table_name or meta["table_name"])
-        allowed = {c["name"]: c for c in meta["columns"]}
-        columns = []
-        for c in req.columns:
-            name = str(c.get("name", ""))
-            typ = str(c.get("type", "text")).lower()
-            if name not in allowed:
-                raise ValueError(f"不允许新增列：{name}")
-            if typ not in {"text", "string", "number", "float", "integer", "int", "date", "timestamp"}:
-                raise ValueError(f"不支持的字段类型：{typ}")
-            columns.append({"name": name, "type": typ})
-        if not columns:
-            raise ValueError("至少保留一列")
-
-        base = suggest_draft(table, columns, int(meta.get("row_count", 0)))
-        base["metrics"] = req.metrics[:12]
-        base["rules"] = req.rules[:12]
-        base["examples"] = [str(x)[:80] for x in req.examples[:8]]
-
+        multi = bool(req.tables)
+        first_name = (
+            str(req.tables[0].get("name", "")) if multi and req.tables else req.table_name
+        )
+        profile_slug = profile_slug_name(req.profile_name or first_name)
         folder = profile_dir(profile_slug)
         folder.mkdir(parents=True, exist_ok=True)
-        suffix = Path(meta["source_file"]).suffix
-        source = folder / f"source{suffix}"
-        shutil.copy2(meta["source_file"], source)
         db = folder / "data.duckdb"
         sp = schema_path(profile_slug)
 
-        table_cfg = base["tables"][0]
-        table_cfg["source"] = {
-            "file": source.relative_to(ROOT).as_posix(),
-            "sheet": meta.get("sheet") or "",
-        }
+        if multi:
+            base = copy.deepcopy(meta["draft"])
+            meta_tables = {t["table_name"]: t for t in meta.get("tables", [])}
+            built = []
+            for item in req.tables or []:
+                name = table_slug(str(item.get("name", "")))
+                if name not in meta_tables:
+                    raise ValueError(f"未知表：{name}")
+                mt = meta_tables[name]
+                allowed = {c["name"]: c for c in mt["columns"]}
+                columns = []
+                for c in item.get("columns") or []:
+                    col_name = str(c.get("name", ""))
+                    typ = str(c.get("type", "text")).lower()
+                    if col_name not in allowed:
+                        raise ValueError(f"表 {name} 不允许新增列：{col_name}")
+                    if typ not in {"text", "string", "number", "float", "integer", "int", "date", "timestamp"}:
+                        raise ValueError(f"不支持的字段类型：{typ}")
+                    columns.append({"name": col_name, "type": typ})
+                if not columns:
+                    raise ValueError(f"表 {name} 至少保留一列")
+                src = Path(mt["source_file"])
+                target = folder / f"source_{name}{src.suffix}"
+                shutil.copy2(src, target)
+                built.append({
+                    "name": name,
+                    "label": name,
+                    "description": f"导入的数据表，共 {mt['row_count']} 行",
+                    "columns": columns,
+                    "source": {
+                        "file": target.relative_to(ROOT).as_posix(),
+                        "sheet": mt.get("sheet") or "",
+                    },
+                })
+            base["tables"] = built
+            base["relationships"] = req.relationships or base.get("relationships", [])
+            row_count = sum(int(t["row_count"]) for t in meta.get("tables", []))
+        else:
+            table = table_slug(req.table_name or meta["table_name"])
+            allowed = {c["name"]: c for c in meta["columns"]}
+            columns = []
+            for c in req.columns:
+                name = str(c.get("name", ""))
+                typ = str(c.get("type", "text")).lower()
+                if name not in allowed:
+                    raise ValueError(f"不允许新增列：{name}")
+                if typ not in {"text", "string", "number", "float", "integer", "int", "date", "timestamp"}:
+                    raise ValueError(f"不支持的字段类型：{typ}")
+                columns.append({"name": name, "type": typ})
+            if not columns:
+                raise ValueError("至少保留一列")
+
+            base = suggest_draft(table, columns, int(meta.get("row_count", 0)))
+            suffix = Path(meta["source_file"]).suffix
+            source = folder / f"source{suffix}"
+            shutil.copy2(meta["source_file"], source)
+            base["tables"][0]["source"] = {
+                "file": source.relative_to(ROOT).as_posix(),
+                "sheet": meta.get("sheet") or "",
+            }
+            row_count = int(meta.get("row_count", 0))
+
+        base["metrics"] = (req.metrics or base.get("metrics") or [])[:20]
+        base["rules"] = (req.rules or base.get("rules") or [])[:12]
+        base["examples"] = [str(x)[:80] for x in (req.examples or base.get("examples") or [])[:10]]
         base["database"] = {"path": db.relative_to(ROOT).as_posix()}
         sp.write_text(yaml.safe_dump(base, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
@@ -190,8 +246,9 @@ def import_confirm(req: ImportConfirmRequest) -> Dict:
         return {
             "status": "ok",
             "profile": profile_slug,
-            "table": table,
-            "row_count": int(meta.get("row_count", 0)),
+            "table": first_name or (base["tables"][0]["name"] if base["tables"] else ""),
+            "tables": len(base["tables"]),
+            "row_count": row_count,
             "schema_path": str(sp),
             "database_path": str(db),
         }

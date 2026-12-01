@@ -345,53 +345,81 @@ function closeImport() {
   $('importModal').classList.add('hidden');
 }
 
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(',', 2)[1] || '');
-    reader.onerror = () => reject(new Error('读取文件失败'));
-    reader.readAsDataURL(file);
-  });
-}
-
 function renderImport(data) {
   importState = data;
   $('importResult').classList.remove('hidden');
-  $('importTable').value = data.table_name || '';
   if (!$('importProfile').value) {
     $('importProfile').value = (data.filename || 'dataset').replace(/\.[^.]+$/, '');
   }
-  $('importMeta').textContent =
-    `文件：${data.filename}　行数：${data.row_count}　工作表：${data.sheet || 'CSV'}`;
 
+  const multi = data.kind === 'multi';
+  const head = $('importColumns').querySelector('thead');
   const tbody = $('importColumns').querySelector('tbody');
   tbody.innerHTML = '';
-  (data.columns || []).forEach(c => {
-    const tr = document.createElement('tr');
-    tr.dataset.name = c.name;
-    const name = document.createElement('td');
-    name.textContent = c.name;
-    const type = document.createElement('td');
-    const sel = document.createElement('select');
-    ['text', 'integer', 'number', 'date', 'timestamp'].forEach(t => {
-      const o = document.createElement('option');
-      o.value = t;
-      o.textContent = t;
-      if (t === c.type) o.selected = true;
-      sel.appendChild(o);
+  $('importWarnings').innerHTML = '';
+  $('draftBtn').classList.toggle('hidden', multi);
+  $('importTable').classList.toggle('hidden', multi);
+  $('importTable').previousElementSibling?.classList?.toggle('hidden', multi);
+
+  if (multi) {
+    $('importMeta').textContent =
+      `文件：${data.filename}　表：${(data.tables || []).length}　总行数：${data.row_count}`;
+    head.innerHTML = '<tr><th>表</th><th>行数</th><th>字段数</th><th>候选关系</th></tr>';
+    const relByTable = {};
+    (data.relationships || []).forEach(r => {
+      const text = `${r.left}.${r.column} = ${r.right}.${r.column}`;
+      [r.left, r.right].forEach(t => {
+        (relByTable[t] ||= []).push(text);
+      });
     });
-    type.appendChild(sel);
-    const sample = document.createElement('td');
-    sample.className = 'sample';
-    sample.textContent = (c.samples || []).map(v => v === null ? '空' : String(v)).join('、') || '（空）';
-    tr.append(name, type, sample);
-    tbody.appendChild(tr);
-  });
+    (data.tables || []).forEach(t => {
+      const tr = document.createElement('tr');
+      const name = document.createElement('td');
+      name.textContent = t.table_name;
+      const rows = document.createElement('td');
+      rows.textContent = t.row_count;
+      const cols = document.createElement('td');
+      cols.textContent = (t.columns || []).length;
+      const rel = document.createElement('td');
+      rel.className = 'sample';
+      rel.textContent = (relByTable[t.table_name] || []).join('；') || '—';
+      tr.append(name, rows, cols, rel);
+      tbody.appendChild(tr);
+    });
+  } else {
+    $('importMeta').textContent =
+      `文件：${data.filename}　行数：${data.row_count}　工作表：${data.sheet || 'CSV'}`;
+    $('importTable').value = data.table_name || '';
+    head.innerHTML = '<tr><th>字段</th><th>类型</th><th>非空样例</th></tr>';
+    (data.columns || []).forEach(c => {
+      const tr = document.createElement('tr');
+      tr.dataset.name = c.name;
+      const name = document.createElement('td');
+      name.textContent = c.name;
+      const type = document.createElement('td');
+      const sel = document.createElement('select');
+      ['text', 'integer', 'number', 'date', 'timestamp'].forEach(t => {
+        const o = document.createElement('option');
+        o.value = t;
+        o.textContent = t;
+        if (t === c.type) o.selected = true;
+        sel.appendChild(o);
+      });
+      type.appendChild(sel);
+      const sample = document.createElement('td');
+      sample.className = 'sample';
+      sample.textContent = (c.samples || []).map(v => v === null ? '空' : String(v)).join('、') || '（空）';
+      tr.append(name, type, sample);
+      tbody.appendChild(tr);
+    });
+  }
 
   const draft = data.draft || {};
   const metrics = (draft.metrics || []).map(x => x.name).filter(Boolean).join('、') || '暂无';
   const examples = (draft.examples || []).join(' / ') || '暂无';
+  const relCount = (data.relationships || []).length;
   $('importSuggest').innerHTML =
+    (multi ? `<b>关系候选</b>：${relCount} 条（确认前请核对）<br>` : '') +
     `<b>指标建议</b>：${escapeHtml(metrics)}<br><b>示例问题</b>：${escapeHtml(examples)}`;
 }
 
@@ -409,14 +437,14 @@ $('analyzeBtn').onclick = async () => {
   btn.disabled = true;
   btn.textContent = '分析中…';
   try {
-    const b64 = await fileToBase64(file);
-    const data = await request('/api/import/analyze', {
-      method: 'POST',
-      body: JSON.stringify({ filename: file.name, content_base64: b64 })
-    });
+    const resp = await fetch(
+      `${API_BASE}/api/import/upload?filename=${encodeURIComponent(file.name)}`,
+      { method: 'POST', body: file }
+    );
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || data.error || `HTTP ${resp.status}`);
     if (data.status !== 'ok') throw new Error(data.error || '分析失败');
     renderImport(data);
-    $('importWarnings').innerHTML = '';
   } catch (e) {
     msg('分析失败：' + e.message, 'err');
   } finally {
@@ -453,11 +481,19 @@ $('draftBtn').onclick = async () => {
 
 $('confirmBtn').onclick = async () => {
   if (!importState) return;
+  const multi = importState.kind === 'multi';
   const rows = [...$('importColumns').querySelectorAll('tbody tr')];
-  const columns = rows.map(tr => ({
+  const columns = multi ? [] : rows.map(tr => ({
     name: tr.dataset.name,
     type: tr.querySelector('select').value
   }));
+  const tables = multi ? (importState.tables || []).map(t => ({
+    name: t.table_name,
+    columns: (t.columns || []).map(c => ({ name: c.name, type: c.type }))
+  })) : null;
+  const relationships = multi ? (importState.relationships || []).map(r =>
+    `${r.left}.${r.column} = ${r.right}.${r.column}`
+  ) : null;
   const draft = importState.draft || {};
   const btn = $('confirmBtn');
   btn.disabled = true;
@@ -467,9 +503,11 @@ $('confirmBtn').onclick = async () => {
       method: 'POST',
       body: JSON.stringify({
         import_id: importState.import_id,
-        profile_name: $('importProfile').value.trim() || importState.table_name,
-        table_name: $('importTable').value.trim() || importState.table_name,
+        profile_name: $('importProfile').value.trim() || (multi ? 'dataset' : importState.table_name),
+        table_name: multi ? '' : ($('importTable').value.trim() || importState.table_name),
         columns,
+        tables,
+        relationships,
         metrics: draft.metrics || [],
         rules: draft.rules || [],
         examples: draft.examples || []
@@ -479,7 +517,7 @@ $('confirmBtn').onclick = async () => {
     closeImport();
     await loadMeta();
     resetPanels();
-    msg(`已导入「${data.profile}」，共 ${data.row_count} 行，当前已切换。`);
+    msg(`已导入「${data.profile}」，${data.tables || 1} 张表，共 ${data.row_count} 行，当前已切换。`);
     importState = null;
     $('importFile').value = '';
     $('importProfile').value = '';

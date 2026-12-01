@@ -92,14 +92,14 @@
       <div class="import-head">
         <div>
           <h3>导入数据</h3>
-          <p>上传 CSV / Excel，自动识别字段并生成 schema 草稿。</p>
+          <p>上传 CSV / Excel / ZIP，自动识别字段和表关系并生成 schema 草稿。</p>
         </div>
         <button id="importClose" class="icon-btn" aria-label="关闭">×</button>
       </div>
       <div class="import-body">
         <div class="import-row">
           <label class="import-label">数据文件</label>
-          <input id="importFile" type="file" accept=".csv,.tsv,.xlsx" />
+          <input id="importFile" type="file" accept=".csv,.tsv,.xlsx,.zip" />
           <input id="importProfile" class="import-input" placeholder="数据源名称，例如：订单数据" />
           <button id="analyzeBtn" class="primary">分析文件</button>
         </div>
