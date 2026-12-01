@@ -693,7 +693,13 @@ function fmtSize(n) {
   return (n / 1024 / 1024).toFixed(1) + ' MB';
 }
 
+function showProfilesList() {
+  $('profilesListView').classList.remove('hidden');
+  $('profileDetailView').classList.add('hidden');
+}
+
 async function loadProfiles() {
+  showProfilesList();
   const box = $('profilesList');
   box.innerHTML = '<div class="profile-meta">加载中…</div>';
   try {
@@ -726,6 +732,10 @@ async function loadProfiles() {
 
       const actions = document.createElement('div');
       actions.className = 'profile-actions';
+      const detail = document.createElement('button');
+      detail.textContent = '详情';
+      detail.onclick = () => openProfileDetail(p.name);
+      actions.appendChild(detail);
       if (!p.active) {
         const sw = document.createElement('button');
         sw.textContent = '切换';
@@ -742,6 +752,135 @@ async function loadProfiles() {
   } catch (e) {
     box.innerHTML = `<div class="msg err">${escapeHtml(e.message)}</div>`;
   }
+}
+
+async function openProfileDetail(name) {
+  const body = $('profileDetailBody');
+  $('profilesListView').classList.add('hidden');
+  $('profileDetailView').classList.remove('hidden');
+  body.innerHTML = '<div class="profile-meta">加载中…</div>';
+  try {
+    const data = await request(`/api/profiles/${encodeURIComponent(name)}`);
+    if (data.status !== 'ok') throw new Error(data.error || '加载失败');
+    renderProfileDetail(data.profile);
+  } catch (e) {
+    body.innerHTML = `<div class="msg err">${escapeHtml(e.message)}</div>`;
+  }
+}
+
+function renderProfileDetail(p) {
+  const body = $('profileDetailBody');
+  body.innerHTML = '';
+
+  const head = document.createElement('div');
+  head.className = 'detail-head';
+  const titleWrap = document.createElement('div');
+  const h = document.createElement('h4');
+  h.textContent = p.name;
+  if (p.active) {
+    const badge = document.createElement('span');
+    badge.className = 'profile-badge';
+    badge.textContent = '当前';
+    h.appendChild(badge);
+  }
+  const meta = document.createElement('div');
+  meta.className = 'profile-meta';
+  meta.textContent = `${(p.tables || []).length} 张表 · ${fmtSize(p.db_size)}`;
+  titleWrap.append(h, meta);
+  head.appendChild(titleWrap);
+
+  const actions = document.createElement('div');
+  actions.className = 'detail-actions';
+  if (!p.active) {
+    const activeBtn = document.createElement('button');
+    activeBtn.className = 'primary';
+    activeBtn.textContent = '设为当前';
+    activeBtn.onclick = () => activateProfile(p.name, activeBtn);
+    actions.appendChild(activeBtn);
+  }
+  const reimport = document.createElement('button');
+  reimport.textContent = '重新导入';
+  reimport.onclick = () => {
+    $('profilesModal').classList.add('hidden');
+    openImport();
+    $('importProfile').value = p.name;
+    msg(`重新导入会覆盖数据源「${p.name}」，请选择新文件。`);
+  };
+  actions.appendChild(reimport);
+  const del = document.createElement('button');
+  del.textContent = '删除';
+  del.onclick = () => deleteProfile(p.name, del);
+  actions.appendChild(del);
+
+  const tables = document.createElement('div');
+  tables.className = 'detail-section';
+  const th = document.createElement('h5');
+  th.textContent = '数据表';
+  tables.appendChild(th);
+  (p.tables || []).forEach(t => {
+    const box = document.createElement('div');
+    box.className = 'detail-table';
+    const headRow = document.createElement('div');
+    headRow.className = 'detail-table-head';
+    const b = document.createElement('b');
+    b.textContent = t.name;
+    const info = document.createElement('span');
+    info.textContent = `${t.row_count ?? '—'} 行 · ${(t.columns || []).length} 列`;
+    headRow.append(b, info);
+    const cols = document.createElement('div');
+    cols.className = 'detail-cols';
+    (t.columns || []).forEach(c => {
+      const chip = document.createElement('span');
+      chip.className = 'detail-col';
+      chip.textContent = c.name;
+      const typ = document.createElement('i');
+      typ.textContent = c.type;
+      chip.appendChild(typ);
+      cols.appendChild(chip);
+    });
+    box.append(headRow, cols);
+    tables.appendChild(box);
+  });
+
+  const rels = document.createElement('div');
+  rels.className = 'detail-section';
+  const rh = document.createElement('h5');
+  rh.textContent = `表关系（${(p.relationships || []).length}）`;
+  rels.appendChild(rh);
+  if ((p.relationships || []).length) {
+    p.relationships.forEach(r => {
+      const row = document.createElement('div');
+      row.className = 'detail-rel';
+      row.textContent = r;
+      rels.appendChild(row);
+    });
+  } else {
+    const none = document.createElement('div');
+    none.className = 'profile-meta';
+    none.textContent = '暂无';
+    rels.appendChild(none);
+  }
+
+  const metrics = document.createElement('div');
+  metrics.className = 'detail-section';
+  const mh = document.createElement('h5');
+  mh.textContent = '指标口径';
+  metrics.appendChild(mh);
+  const ul = document.createElement('ul');
+  ul.className = 'detail-list';
+  (p.metrics || []).slice(0, 12).forEach(m => {
+    const li = document.createElement('li');
+    li.textContent = `${m.name || ''}${m.description ? '：' + m.description : ''}`;
+    ul.appendChild(li);
+  });
+  if (!ul.children.length) {
+    const li = document.createElement('li');
+    li.textContent = '暂无';
+    ul.appendChild(li);
+  }
+  metrics.appendChild(ul);
+
+  body.append(head, actions, tables, rels, metrics);
 }
 
 async function activateProfile(name, btn) {
@@ -781,6 +920,7 @@ $('profilesBtn').onclick = () => {
 };
 $('profilesClose').onclick = () => $('profilesModal').classList.add('hidden');
 $('profilesRefresh').onclick = loadProfiles;
+$('profileBack').onclick = showProfilesList;
 $('profilesModal').onclick = (e) => {
   if (e.target === $('profilesModal')) $('profilesModal').classList.add('hidden');
 };

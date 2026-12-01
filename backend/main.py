@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import re
 import shutil
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -171,6 +172,44 @@ def import_draft(req: ImportDraftRequest) -> Dict:
 @app.get("/api/profiles")
 def api_profiles() -> Dict:
     return {"status": "ok", "profiles": list_profiles()}
+
+
+@app.get("/api/profiles/{name}")
+def api_profile_detail(name: str) -> Dict:
+    try:
+        from .profile_store import get_active
+        slug = profile_slug_name(name)
+        p = schema_path(slug)
+        if not p.exists():
+            raise FileNotFoundError(f"profile 不存在：{name}")
+        cfg = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        db = profile_dir(slug) / "data.duckdb"
+        tables = []
+        for t in cfg.get("tables") or []:
+            desc = t.get("description") or ""
+            m = re.search(r"共\s*(\d+)\s*行", desc)
+            tables.append({
+                "name": t.get("name"),
+                "label": t.get("label") or t.get("name"),
+                "description": desc,
+                "row_count": int(m.group(1)) if m else None,
+                "columns": t.get("columns") or [],
+            })
+        return {
+            "status": "ok",
+            "profile": {
+                "name": slug,
+                "active": get_active() == slug,
+                "db_size": db.stat().st_size if db.exists() else 0,
+                "tables": tables,
+                "relationships": cfg.get("relationships") or [],
+                "metrics": cfg.get("metrics") or [],
+                "rules": cfg.get("rules") or [],
+                "examples": cfg.get("examples") or [],
+            },
+        }
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
 
 
 @app.post("/api/profiles/{name}/activate")

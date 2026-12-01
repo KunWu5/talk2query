@@ -151,11 +151,17 @@
         <button id="profilesClose" class="icon-btn" aria-label="关闭">×</button>
       </div>
       <div class="import-body">
-        <div class="import-subhead">
-          <span id="profilesCount">0 个数据源</span>
-          <button id="profilesRefresh">刷新</button>
+        <div id="profilesListView">
+          <div class="import-subhead">
+            <span id="profilesCount">0 个数据源</span>
+            <button id="profilesRefresh">刷新</button>
+          </div>
+          <div id="profilesList" class="profiles-list"></div>
         </div>
-        <div id="profilesList" class="profiles-list"></div>
+        <div id="profileDetailView" class="hidden">
+          <button id="profileBack" class="detail-back">← 返回数据源</button>
+          <div id="profileDetailBody"></div>
+        </div>
       </div>
     </div>
   </div>
