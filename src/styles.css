@@ -5,6 +5,7 @@ header h1{font-size:24px;margin:0;font-weight:600}header .sub{color:#9ca3af;font
 .top-actions{display:flex;gap:14px;align-items:center}
 .top-link{color:#9ca3af;font-size:13px;text-decoration:none}
 .top-link:hover{color:#fff}
+.top-action{cursor:pointer;user-select:none}
 button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:10px 16px;font-size:15px;color:var(--text)}
 button:hover{border-color:#c7d2fe;background:#f8faff}
 button.primary{background:var(--blue);border-color:var(--blue);color:#fff}button.primary:hover{background:var(--blue2)}

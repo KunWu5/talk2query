@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>语询 Talk2Query · LLM 驱动的自然语言查询工作台</title>
-  <link rel="stylesheet" href="./src/styles.css" />
+  <link rel="stylesheet" href="./src/styles.css?v=20261201a" />
 </head>
 <body>
   <header>
     <div><h1>语询 Talk2Query</h1><span class="sub">LLM 驱动的自然语言查询工作台</span></div>
     <div class="top-actions">
-      <button id="profilesBtn" class="top-btn">数据源</button>
-      <button id="importBtn" class="top-btn">导入数据</button>
+      <a id="profilesBtn" class="top-link top-action" role="button" tabindex="0">数据源</a>
+      <a id="importBtn" class="top-link top-action" role="button" tabindex="0">导入数据</a>
       <a class="top-link" href="/dashboard" target="_blank">日志分析</a>
       <span id="backendStatus" class="status">后端连接中…</span>
     </div>
@@ -151,6 +151,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/main.js?v=20261201a"></script>
 </body>
 </html>
