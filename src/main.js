@@ -585,7 +585,7 @@ function renderImportQuality(data) {
   if (!quality.length) return;
   const head = document.createElement('div');
   head.className = 'quality-head';
-  head.textContent = '数据质量（基于前 2,000 行样本）';
+  head.textContent = '数据质量（覆盖率按完整键集合，唯一性/空值按样本）';
   box.appendChild(head);
   quality.forEach(q => box.appendChild(qualityRow(q)));
 }
@@ -905,7 +905,7 @@ function renderProfileDetail(p) {
     qualitySection = document.createElement('div');
     qualitySection.className = 'detail-section';
     const qh = document.createElement('h5');
-    qh.textContent = '数据质量（导入时样本）';
+    qh.textContent = '数据质量（导入时检查）';
     qualitySection.appendChild(qh);
     const qbox = document.createElement('div');
     qbox.className = 'import-quality';
