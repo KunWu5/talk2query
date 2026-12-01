@@ -91,14 +91,6 @@ def validate_sql(raw: str) -> str:
 
 
 def enforce_limit(sql: str, max_rows: int = 1000) -> str:
-    """保证查询最多返回 max_rows 行。"""
-    if sqlglot is not None:
-        try:
-            tree = sqlglot.parse_one(sql, read="duckdb")
-            if tree.args.get("limit") is None:
-                tree.set("limit", exp.Limit(expression=exp.Literal.number(max_rows)))
-                return tree.sql(dialect="duckdb")
-            return sql
-        except Exception:
-            pass
-    return f"SELECT * FROM ({sql}) AS _limited LIMIT {max_rows}"
+    """始终在外层加 LIMIT，已有 LIMIT 也不能突破 max_rows。"""
+    base = sql.strip().rstrip(";")
+    return f"SELECT * FROM ({base}) AS _limited LIMIT {max_rows}"

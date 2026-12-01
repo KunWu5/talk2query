@@ -46,6 +46,44 @@ def log_query(question: str, sql: Optional[str], status: str,
         con.close()
 
 
+def start_query(question: str, sql: Optional[str]) -> Optional[int]:
+    """在执行前写入 running 记录，返回日志 id。"""
+    try:
+        init_audit()
+        con = sqlite3.connect(AUDIT_DB)
+        try:
+            cur = con.execute(
+                "INSERT INTO query_logs (ts,question,sql,status,rows,error) VALUES (?,?,?,?,?,?)",
+                (datetime.now().isoformat(timespec="seconds"), question, sql, "running", 0, ""),
+            )
+            con.commit()
+            return int(cur.lastrowid)
+        finally:
+            con.close()
+    except Exception:
+        return None
+
+
+def finish_query(log_id: Optional[int], question: str, sql: Optional[str],
+                 status: str, rows: int = 0, error: str = "") -> None:
+    """更新执行前写入的记录；审计不可用时退回事后写入。"""
+    if log_id is None:
+        log_query(question, sql, status, rows, error)
+        return
+    try:
+        con = sqlite3.connect(AUDIT_DB)
+        try:
+            con.execute(
+                "UPDATE query_logs SET sql=?,status=?,rows=?,error=? WHERE id=?",
+                (sql, status, rows, error, log_id),
+            )
+            con.commit()
+        finally:
+            con.close()
+    except Exception:
+        log_query(question, sql, status, rows, error)
+
+
 def get_logs(limit: int = 50) -> dict:
     """返回审计统计、失败原因分布与最近查询。"""
     init_audit()

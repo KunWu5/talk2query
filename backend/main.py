@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from .audit import get_logs, init_audit, log_query
+from .audit import finish_query, get_logs, init_audit, start_query
 from .build_db import build as build_database
 from .executor import execute
 from .import_profile import load_import, save_upload, suggest_draft, slugify as table_slug
@@ -103,9 +103,10 @@ def selftest() -> Dict:
     if not tables:
         return {"status": "error", "error": "schema 中没有配置任何表"}
     sql = f'SELECT * FROM "{tables[0]}" LIMIT 10'
+    log_id = start_query("后端自检", sql)
     try:
         rows = execute(sql)
-        log_query("后端自检", sql, "success", rows=len(rows))
+        finish_query(log_id, "后端自检", sql, "success", rows=len(rows))
         return {
             "status": "ok",
             "sql": sql,
@@ -114,7 +115,7 @@ def selftest() -> Dict:
             "summary": f"后端自检完成：SQL 校验通过，DuckDB 返回 {len(rows)} 行。",
         }
     except Exception as exc:
-        log_query("后端自检", sql, "error", error=str(exc))
+        finish_query(log_id, "后端自检", sql, "error", error=str(exc))
         return {"status": "error", "sql": sql, "error": str(exc)}
 
 
@@ -206,12 +207,14 @@ def ask(req: AskRequest) -> Dict:
 
     docs = retrieve(question)
     sql = None
+    raw_sql = None
+    log_id = start_query(question, None)
     try:
         raw_sql = adapter.generate_sql(question, docs)
         sql = validate_sql(raw_sql)
         rows: List[Dict] = execute(sql)
         summary = adapter.generate_summary(question, sql, rows)
-        log_query(question, sql, "success", rows=len(rows))
+        finish_query(log_id, question, sql, "success", rows=len(rows))
         return {
             "status": "ok",
             "question": question,
@@ -222,7 +225,7 @@ def ask(req: AskRequest) -> Dict:
             "summary": summary,
         }
     except Exception as exc:
-        log_query(question, sql, "error", error=str(exc))
+        finish_query(log_id, question, sql or raw_sql, "error", error=str(exc))
         return {
             "status": "error",
             "question": question,

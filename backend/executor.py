@@ -20,6 +20,7 @@ def execute(sql: str, db_path=None, max_rows: int = 1000,
 
     limited = enforce_limit(sql, max_rows)
     con = duckdb.connect(str(db_path), read_only=True)
+    con.execute("SET enable_external_access = false")
     timer = threading.Timer(timeout_ms / 1000.0, con.interrupt)
     timer.daemon = True
     timer.start()

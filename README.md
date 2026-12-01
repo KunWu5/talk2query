@@ -313,8 +313,10 @@ SQL 生成后不会直接执行，必须通过 `backend/sql_guard.py`：
 - 禁止 `INSERT/UPDATE/DELETE/DROP/CREATE` 等写操作
 - 禁止访问外部文件（`read_csv` 等）
 - 只允许访问 schema 中声明的白名单表
-- DuckDB 只读连接
+- DuckDB 只读连接 + 禁止外部文件访问（`enable_external_access=false`）
+- 外层强制 `LIMIT`，已有 `LIMIT` 也不能突破上限
 - 查询超时中断和最大返回行数限制
+- 每条 SQL 执行前先写 `running` 审计记录，结束后更新为 success/error
 
 > 当前 `/api/ask` 和 `/dashboard` 没有鉴权，适合本地演示。公网部署请加 API Key、限流和反向代理鉴权。
 

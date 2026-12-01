@@ -3,7 +3,7 @@ import pytest
 from backend.executor import execute
 from backend.knowledge import retrieve
 from backend.schema_validate import SchemaValidationError, validate_schema
-from backend.sql_guard import validate_sql
+from backend.sql_guard import enforce_limit, validate_sql
 
 
 def test_validate_readonly_select():
@@ -24,6 +24,13 @@ def test_reject_unknown_table():
 def test_execute_sample_db():
     rows = execute('SELECT COUNT(*) AS n FROM sales_orders')
     assert rows[0]["n"] == 2000
+
+
+def test_enforce_limit_caps_existing_limit():
+    sql = enforce_limit('SELECT * FROM sales_orders LIMIT 9999', max_rows=10)
+    assert 'LIMIT 10' in sql.upper()
+    rows = execute('SELECT * FROM sales_orders LIMIT 9999', max_rows=5)
+    assert len(rows) == 5
 
 
 def test_rag_retrieval():
