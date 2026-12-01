@@ -59,3 +59,13 @@ tables:
     with pytest.raises(SchemaValidationError) as exc:
         validate_schema(str(bad), check_db=False)
     assert "name" in str(exc.value)
+
+
+def test_cte_alias_is_allowed():
+    sql = (
+        'WITH recent AS (SELECT "所在区域", SUM("金额") AS "金额" '
+        'FROM sales_orders GROUP BY "所在区域") '
+        'SELECT * FROM recent ORDER BY "金额" DESC'
+    )
+    out = validate_sql(sql)
+    assert 'recent' in out.lower()

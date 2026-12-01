@@ -36,7 +36,11 @@ def strip_fences(raw: str) -> str:
 
 
 def _regex_validate(s: str) -> str:
-    allowed = schema_allowed_tables()
+    cte_names = {
+        m.group(1).lower()
+        for m in re.finditer(r"(?:\bWITH|,)\s*([a-zA-Z_][\w]*)\s+AS\s*\(", s, re.I)
+    }
+    allowed = set(schema_allowed_tables()) | cte_names
     if not re.match(r"^(SELECT|WITH)\b", s, re.I):
         raise ValueError("只允许 SELECT / WITH 查询")
     if re.search(r";\s*\S", s):
@@ -47,7 +51,7 @@ def _regex_validate(s: str) -> str:
     for func in BLOCKED_FUNCS:
         if re.search(rf"\b{func}\s*\(", s, re.I):
             raise ValueError(f"不允许调用函数：{func}")
-    if not any(t in s.lower() for t in allowed):
+    if not any(t in s.lower() for t in schema_allowed_tables()):
         raise ValueError("查询必须引用白名单表")
     for m in re.finditer(r"\b(?:from|join)\s+([a-zA-Z_][\w]*)", s, re.I):
         if m.group(1).lower() not in allowed:
@@ -67,6 +71,12 @@ def validate_sql(raw: str) -> str:
     if len(statements) != 1 or statements[0] is None:
         raise ValueError("只允许单条 SQL 语句")
     tree = statements[0]
+    cte_names = {
+        cte.alias_or_name.lower()
+        for cte in tree.find_all(exp.CTE)
+        if cte.alias_or_name
+    }
+    allowed = set(allowed) | cte_names
 
     forbidden = (
         exp.Insert, exp.Update, exp.Delete, exp.Create, exp.Drop,
