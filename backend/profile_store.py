@@ -15,8 +15,8 @@ ACTIVE_FILE = ROOT / "data" / "active_profile.json"
 
 
 def slugify(name: str) -> str:
+    # profile 名称会变成本地目录名；保留中文，只过滤路径分隔符和特殊字符
     s = re.sub(r"[^A-Za-z0-9_\u4e00-\u9fff-]+", "_", (name or "").strip()).strip("_")
-    s = re.sub(r"[\u4e00-\u9fff]+", "", s).strip("_")
     return (s or "dataset")[:40]
 
 
