@@ -117,8 +117,9 @@ export LLM_API_KEY=sk-你的key
 docker compose up --build
 ```
 
-镜像构建时会自动生成演示数据，不需要提前准备 Excel。  
-打开 <http://localhost:8000>。
+镜像启动时会检查 `data/riyhua.duckdb`，没有则自动生成演示数据。  
+`docker-compose.yml` 会把 `./data` 挂载到容器，页面导入的 profile 会保存在本机，重启不丢。  
+打开 <http://localhost:8000>，导入功能也在同一个页面完成，不需要另开端口。
 
 需要接入模型时，复制 `.env.example` 为 `.env`，填入 `LLM_PROVIDER=openai` 和对应配置，再重新启动 Compose。
 
@@ -203,7 +204,9 @@ SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app -
 
 导入的数据和 profile 都在 `data/` 下，已被 `.gitignore` 忽略，不会上传。
 
-> 当前 MVP 只支持单表。多文件 / 多表关系推断是下一阶段。  
+Docker 运行时会把 `./data` 挂载到容器里，所以导入的 profile 在重启后仍然存在。
+
+> 当前 MVP 只支持单表。Olist 这类多文件 / 多表数据集还需要下一阶段的关系推断。  
 > 如果启动时设置了 `SCHEMA_PATH`，页面切换只在本次运行有效；重启后会回到 `SCHEMA_PATH` 指定的 schema。
 
 ## 使用 Olist 公开数据集
@@ -263,6 +266,8 @@ SCHEMA_PATH=backend/schema_olist.yaml uvicorn backend.main:app --reload --port 8
 ```
 
 Olist 的表关系、指标口径和 SQL 模板都写在 `backend/schema_olist.yaml` 里，默认的 `schema.yaml` 不受影响。
+
+> Olist 是多表数据集，暂不能通过首页的单表导入按钮完成；上面的 8001 只是独立启动 Olist profile 的方式。等多表导入做完后，也可以在 8000 同一个页面切换。
 
 ## 数据说明
 
