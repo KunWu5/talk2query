@@ -241,6 +241,25 @@ def analyze_table(path: Path, filename: str, sheet: str | None = None,
             "samples": [_sample_value(v) for v in nonempty[:3]],
         })
     table = slugify(table_name or path.stem)
+    key_values = {}
+    for c in columns:
+        name = c["name"].lower()
+        if not (name.endswith(("_id", "_key", "_code", "_prefix")) or name == "product_category_name"):
+            continue
+        vals = []
+        seen_vals = set()
+        idx = next(i for i, col in enumerate(cols) if col == c["name"])
+        for row in normalized:
+            v = row[idx]
+            if v in (None, ""):
+                continue
+            s = str(v)
+            if s not in seen_vals:
+                seen_vals.add(s)
+                vals.append(s)
+                if len(vals) >= 1000:
+                    break
+        key_values[c["name"]] = vals
     return {
         "filename": filename,
         "source_file": str(path),
@@ -248,6 +267,7 @@ def analyze_table(path: Path, filename: str, sheet: str | None = None,
         "row_count": total,
         "sample_size": len(normalized),
         "columns": columns,
+        "key_values": key_values,
         "table_name": table,
         "draft": suggest_draft(table, columns, total),
     }
@@ -255,6 +275,7 @@ def analyze_table(path: Path, filename: str, sheet: str | None = None,
 
 def analyze(path: Path, filename: str, sheet: str | None = None) -> Dict:
     meta = analyze_table(path, filename, sheet)
+    meta.pop("key_values", None)
     meta["kind"] = "single"
     return meta
 
@@ -322,6 +343,96 @@ def infer_relationships(tables: List[Dict]) -> List[Dict]:
             for i in range(len(items)):
                 for j in range(i + 1, len(items)):
                     add_pair(items[i][0], items[j][0], name)
+    return out
+
+
+MAX_KEY_VALUES = 200_000
+
+
+def _read_full_key_values(path: Path, column: str) -> List[str] | None:
+    if path.suffix.lower() not in (".csv", ".tsv", ".txt"):
+        return None
+    vals, seen = [], set()
+    try:
+        with path.open("r", encoding="utf-8-sig", newline="") as f:
+            reader = csv.reader(f, delimiter="\t" if path.suffix.lower() == ".tsv" else ",")
+            header = next(reader, None)
+            if not header or column not in header:
+                return None
+            idx = header.index(column)
+            for row in reader:
+                if idx >= len(row):
+                    continue
+                v = row[idx].strip()
+                if v and v not in seen:
+                    seen.add(v)
+                    vals.append(v)
+                    if len(vals) >= MAX_KEY_VALUES:
+                        break
+    except Exception:
+        return None
+    return vals
+
+
+def fill_relationship_keys(tables: List[Dict], relationships: List[Dict]) -> None:
+    """关系检查需要父表/子表的完整键集合，不能只看各自前 1000 个值。"""
+    by_name = {t["table_name"]: t for t in tables}
+    wanted = {(r["left"], r["column"]) for r in relationships}
+    wanted |= {(r["right"], r["column"]) for r in relationships}
+    for table_name, column in wanted:
+        t = by_name.get(table_name)
+        if not t:
+            continue
+        vals = _read_full_key_values(Path(t["source_file"]), column)
+        if vals is not None:
+            t.setdefault("key_values", {})[column] = vals
+
+
+def compute_quality(tables: List[Dict], relationships: List[Dict]) -> List[Dict]:
+    """基于前 2000 行样本检查关系：覆盖率、父键唯一性、空值率。"""
+    by_name = {t["table_name"]: t for t in tables}
+    out = []
+    for rel in relationships:
+        lt = by_name.get(rel["left"])
+        rt = by_name.get(rel["right"])
+        if not lt or not rt:
+            continue
+        name = rel["column"]
+        lc = next((c for c in lt["columns"] if c["name"] == name), None)
+        rc = next((c for c in rt["columns"] if c["name"] == name), None)
+        if not lc or not rc:
+            continue
+
+        def ratio(t, c):
+            sample = max(int(t.get("sample_size", 1)), 1)
+            return int(c.get("unique_count", 0)) / sample
+
+        lr, rr = ratio(lt, lc), ratio(rt, rc)
+        parent, pc, child, cc = (lt, lc, rt, rc) if lr >= rr else (rt, rc, lt, lc)
+        pvals = set(parent.get("key_values", {}).get(pc["name"], []))
+        cvals = set(child.get("key_values", {}).get(cc["name"], []))
+        nonempty = len(cvals)
+        coverage = (len(pvals & cvals) / nonempty) if nonempty and pvals else None
+        sample = max(int(child.get("sample_size", 1)), 1)
+        null_rate = int(cc.get("null_count", 0)) / sample
+        parent_sample = max(int(parent.get("sample_size", 1)), 1)
+        parent_null = int(pc.get("null_count", 0)) / parent_sample
+        parent_unique = ratio(parent, pc) >= 0.98
+        status = "ok"
+        if coverage is not None and coverage < 0.8:
+            status = "warn"
+        if null_rate > 0.2 or not parent_unique:
+            status = "warn"
+        out.append({
+            "left": rel["left"], "right": rel["right"], "column": name,
+            "parent": parent["table_name"], "child": child["table_name"],
+            "coverage": None if coverage is None else round(coverage, 4),
+            "parent_unique": parent_unique,
+            "child_null_rate": round(null_rate, 4),
+            "parent_null_rate": round(parent_null, 4),
+            "status": status,
+            "sample_size": sample,
+        })
     return out
 
 
@@ -443,6 +554,10 @@ def analyze_zip(path: Path, filename: str) -> Dict:
         tables.append(analyze_table(p, p.name, table_name=name))
 
     relationships = infer_relationships(tables)
+    fill_relationship_keys(tables, relationships)
+    quality = compute_quality(tables, relationships)
+    for t in tables:
+        t.pop("key_values", None)
     draft = build_multi_draft(tables, relationships)
     return {
         "kind": "multi",
@@ -452,6 +567,7 @@ def analyze_zip(path: Path, filename: str) -> Dict:
         "row_count": sum(t["row_count"] for t in tables),
         "tables": tables,
         "relationships": relationships,
+        "quality": quality,
         "draft": draft,
     }
 

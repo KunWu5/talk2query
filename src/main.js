@@ -427,6 +427,8 @@ function clearImportResult() {
   $('importResult').classList.add('hidden');
   $('importFooter').classList.add('hidden');
   $('importRelationsWrap').classList.add('hidden');
+  $('importQuality').classList.add('hidden');
+  $('importQuality').innerHTML = '';
   $('importSuggest').textContent = '';
   $('importWarnings').innerHTML = '';
   $('importColumns').querySelector('tbody').innerHTML = '';
@@ -549,6 +551,43 @@ function renderImport(data) {
   }
 
   renderSuggestions(data);
+  renderImportQuality(data);
+}
+
+function fmtPct(v) {
+  return v === null || v === undefined ? '—' : `${(Number(v) * 100).toFixed(1)}%`;
+}
+
+function qualityRow(q) {
+  const row = document.createElement('div');
+  row.className = 'quality-row';
+  const rel = document.createElement('span');
+  rel.className = 'quality-rel';
+  rel.textContent = `${q.parent || q.left}.${q.column} → ${q.child || q.right}.${q.column}`;
+  const cov = document.createElement('span');
+  cov.className = `qbadge ${q.status === 'ok' ? 'ok' : 'warn'}`;
+  cov.textContent = `覆盖 ${fmtPct(q.coverage)}`;
+  const uniq = document.createElement('span');
+  uniq.className = `qbadge ${q.parent_unique ? 'ok' : 'warn'}`;
+  uniq.textContent = q.parent_unique ? '父键唯一' : '父键不唯一';
+  const nul = document.createElement('span');
+  nul.className = `qbadge ${Number(q.child_null_rate) > 0.2 ? 'warn' : ''}`;
+  nul.textContent = `子键空值 ${fmtPct(q.child_null_rate)}`;
+  row.append(rel, cov, uniq, nul);
+  return row;
+}
+
+function renderImportQuality(data) {
+  const box = $('importQuality');
+  box.innerHTML = '';
+  const quality = data.kind === 'multi' ? (data.quality || []) : [];
+  box.classList.toggle('hidden', !quality.length);
+  if (!quality.length) return;
+  const head = document.createElement('div');
+  head.className = 'quality-head';
+  head.textContent = '数据质量（基于前 2,000 行样本）';
+  box.appendChild(head);
+  quality.forEach(q => box.appendChild(qualityRow(q)));
 }
 
 function renderSuggestions(data) {
@@ -861,6 +900,19 @@ function renderProfileDetail(p) {
     rels.appendChild(none);
   }
 
+  let qualitySection = null;
+  if ((p.quality || []).length) {
+    qualitySection = document.createElement('div');
+    qualitySection.className = 'detail-section';
+    const qh = document.createElement('h5');
+    qh.textContent = '数据质量（导入时样本）';
+    qualitySection.appendChild(qh);
+    const qbox = document.createElement('div');
+    qbox.className = 'import-quality';
+    p.quality.forEach(q => qbox.appendChild(qualityRow(q)));
+    qualitySection.appendChild(qbox);
+  }
+
   const metrics = document.createElement('div');
   metrics.className = 'detail-section';
   const mh = document.createElement('h5');
@@ -880,7 +932,10 @@ function renderProfileDetail(p) {
   }
   metrics.appendChild(ul);
 
-  body.append(head, actions, tables, rels, metrics);
+  const sections = [head, actions, tables, rels];
+  if (qualitySection) sections.push(qualitySection);
+  sections.push(metrics);
+  body.append(...sections);
 }
 
 async function activateProfile(name, btn) {

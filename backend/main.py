@@ -203,6 +203,7 @@ def api_profile_detail(name: str) -> Dict:
                 "db_size": db.stat().st_size if db.exists() else 0,
                 "tables": tables,
                 "relationships": cfg.get("relationships") or [],
+                "quality": cfg.get("quality") or [],
                 "metrics": cfg.get("metrics") or [],
                 "rules": cfg.get("rules") or [],
                 "examples": cfg.get("examples") or [],
@@ -298,6 +299,7 @@ def import_confirm(req: ImportConfirmRequest) -> Dict:
                     if len(bits) != 2 or bits[0] not in by_table or bits[1] not in by_table[bits[0]]:
                         raise ValueError(f"关系字段不存在：{side}")
             base["relationships"] = rels
+            base["quality"] = meta.get("quality", [])
             row_count = sum(int(t["row_count"]) for t in meta.get("tables", []))
         else:
             table = table_slug(req.table_name or meta["table_name"])
@@ -324,6 +326,7 @@ def import_confirm(req: ImportConfirmRequest) -> Dict:
             }
             row_count = int(meta.get("row_count", 0))
 
+        base.setdefault("quality", meta.get("quality", []))
         base["metrics"] = (req.metrics or base.get("metrics") or [])[:20]
         base["rules"] = (req.rules or base.get("rules") or [])[:12]
         base["examples"] = [str(x)[:80] for x in (req.examples or base.get("examples") or [])[:10]]
