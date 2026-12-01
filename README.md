@@ -208,7 +208,8 @@ SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app -
 5. 自动生成 `data/profiles/<name>/schema.yaml` 与 `data/profiles/<name>/data.duckdb`
 6. 当前服务立即切换到新数据源，不需要新开端口
 
-右上角 **数据源** 可以查看所有导入的 profile，切换或删除；删除当前数据源会自动回到默认 schema。
+右上角 **数据源** 可以查看所有导入的 profile，切换或删除；删除当前数据源会自动回到默认 schema。  
+点 **详情** 可以查看表、字段、关系和指标口径；**重新导入** 会用新文件覆盖同名 profile。
 
 导入的数据和 profile 都在 `data/` 下，已被 `.gitignore` 忽略，不会上传。
 
