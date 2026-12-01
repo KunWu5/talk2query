@@ -413,6 +413,7 @@ $('addRelationBtn').onclick = () => {
 function openImport() {
   $('importModal').classList.remove('hidden');
   $('importResult').classList.add('hidden');
+  $('importFooter').classList.add('hidden');
   $('importSuggest').textContent = '';
   $('importWarnings').innerHTML = '';
 }
@@ -424,6 +425,7 @@ function closeImport() {
 function renderImport(data) {
   importState = data;
   $('importResult').classList.remove('hidden');
+  $('importFooter').classList.remove('hidden');
   if (!$('importProfile').value) {
     $('importProfile').value = (data.filename || 'dataset').replace(/\.[^.]+$/, '');
   }
@@ -433,8 +435,7 @@ function renderImport(data) {
   const tbody = $('importColumns').querySelector('tbody');
   tbody.innerHTML = '';
   $('importWarnings').innerHTML = '';
-  $('importTable').classList.toggle('hidden', multi);
-  $('importTable').previousElementSibling?.classList?.toggle('hidden', multi);
+  $('importTableRow').classList.toggle('hidden', multi);
   $('importRelationsWrap').classList.toggle('hidden', !multi);
 
   if (multi) {

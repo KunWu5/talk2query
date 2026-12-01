@@ -86,7 +86,9 @@ td.empty{color:#9ca3af;font-style:italic}
 .import-head h3{margin:0;font-size:18px;color:#111827}.import-head p{margin:3px 0 0;color:var(--muted);font-size:12px}
 .icon-btn{border:0;background:transparent;font-size:24px;line-height:1;color:#9ca3af;padding:0 2px}
 .icon-btn:hover{color:#111827;background:transparent}
-.import-body{padding:18px 22px 22px;overflow:auto}
+.import-body{padding:18px 22px 22px;overflow:auto;flex:1}
+.import-footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 22px;border-top:1px solid var(--line);background:#fafafa;flex:none}
+.import-footer button{padding:8px 16px;font-size:13px}
 .import-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .import-row input[type=file]{flex:1;min-width:220px;font-size:13px}
 .import-label{font-size:13px;color:#374151;font-weight:600;white-space:nowrap}
