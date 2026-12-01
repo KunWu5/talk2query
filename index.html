@@ -10,6 +10,7 @@
   <header>
     <div><h1>语询 Talk2Query</h1><span class="sub">LLM 驱动的自然语言查询工作台</span></div>
     <div class="top-actions">
+      <button id="importBtn" class="top-btn">导入数据</button>
       <a class="top-link" href="/dashboard" target="_blank">日志分析</a>
       <span id="backendStatus" class="status">后端连接中…</span>
     </div>
@@ -25,7 +26,7 @@
           <li data-step="2"><span class="dot"></span><span>拼接提示词</span></li>
           <li data-step="3"><span class="dot"></span><span>LLM 生成 SQL</span></li>
           <li data-step="4"><span class="dot"></span><span>SQL 校验</span></li>
-          <li data-step="5"><span class="dot"></span><span>SQLite 执行</span></li>
+          <li data-step="5"><span class="dot"></span><span>DuckDB 执行</span></li>
           <li data-step="6"><span class="dot"></span><span>结果 + 自然语言总结</span></li>
         </ul>
       </div>
@@ -83,6 +84,43 @@
         <div class="summary-notes" id="summaryNotes">连接模型后，这里会显示更自然的业务解读。</div>
       </div>
       <div class="summary-note">总结由模型生成，数字以左侧结果表为准。</div>
+    </div>
+  </div>
+
+  <div id="importModal" class="import-overlay hidden">
+    <div class="import-panel">
+      <div class="import-head">
+        <div>
+          <h3>导入数据</h3>
+          <p>上传 CSV / Excel，自动识别字段并生成 schema 草稿。</p>
+        </div>
+        <button id="importClose" class="icon-btn" aria-label="关闭">×</button>
+      </div>
+      <div class="import-body">
+        <div class="import-row">
+          <label class="import-label">数据文件</label>
+          <input id="importFile" type="file" accept=".csv,.tsv,.xlsx" />
+          <input id="importProfile" class="import-input" placeholder="数据源名称，例如：订单数据" />
+          <button id="analyzeBtn" class="primary">分析文件</button>
+        </div>
+        <div id="importResult" class="hidden">
+          <div id="importMeta" class="meta"></div>
+          <div class="import-table-wrap">
+            <table id="importColumns">
+              <thead><tr><th>字段</th><th>类型</th><th>非空样例</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="import-row import-row-bottom">
+            <label class="import-label">表名</label>
+            <input id="importTable" class="import-input" />
+            <button id="draftBtn">AI 建议</button>
+            <button id="confirmBtn" class="primary">确认导入</button>
+          </div>
+          <div id="importSuggest" class="import-suggest"></div>
+          <div id="importWarnings"></div>
+        </div>
+      </div>
     </div>
   </div>
 

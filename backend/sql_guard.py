@@ -17,7 +17,6 @@ except ImportError:  # pragma: no cover - 仅在未安装依赖时走降级路�
     sqlglot = None
     exp = None
 
-ALLOWED_TABLES = schema_allowed_tables()
 BLOCKED_KEYWORDS = [
     "INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE", "TRUNCATE",
     "COPY", "ATTACH", "INSTALL", "LOAD", "REPLACE INTO", "MERGE",
@@ -37,6 +36,7 @@ def strip_fences(raw: str) -> str:
 
 
 def _regex_validate(s: str) -> str:
+    allowed = schema_allowed_tables()
     if not re.match(r"^(SELECT|WITH)\b", s, re.I):
         raise ValueError("只允许 SELECT / WITH 查询")
     if re.search(r";\s*\S", s):
@@ -47,16 +47,17 @@ def _regex_validate(s: str) -> str:
     for func in BLOCKED_FUNCS:
         if re.search(rf"\b{func}\s*\(", s, re.I):
             raise ValueError(f"不允许调用函数：{func}")
-    if not any(t in s.lower() for t in ALLOWED_TABLES):
+    if not any(t in s.lower() for t in allowed):
         raise ValueError("查询必须引用白名单表")
     for m in re.finditer(r"\b(?:from|join)\s+([a-zA-Z_][\w]*)", s, re.I):
-        if m.group(1).lower() not in ALLOWED_TABLES:
+        if m.group(1).lower() not in allowed:
             raise ValueError(f"不允许访问表：{m.group(1)}")
     return s
 
 
 def validate_sql(raw: str) -> str:
     s = strip_fences(raw)
+    allowed = schema_allowed_tables()
     if sqlglot is None:
         return _regex_validate(s)
     try:
@@ -76,7 +77,7 @@ def validate_sql(raw: str) -> str:
             raise ValueError(f"检测到写操作或危险语句：{type(node).__name__}")
         if isinstance(node, exp.Table):
             name = node.name.lower()
-            if name not in ALLOWED_TABLES:
+            if name not in allowed:
                 raise ValueError(f"不允许访问表：{name}")
         if isinstance(node, exp.Func):
             fname = node.name.lower()

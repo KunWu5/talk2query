@@ -7,15 +7,14 @@ from typing import Dict, List
 
 import duckdb
 
-from .schema_loader import db_path
+from .schema_loader import db_path as schema_db_path
 from .sql_guard import enforce_limit
 
-DEFAULT_DB = db_path()
 
-
-def execute(sql: str, db_path=DEFAULT_DB, max_rows: int = 1000,
+def execute(sql: str, db_path=None, max_rows: int = 1000,
             timeout_ms: int = 3000) -> List[Dict]:
     """执行只读查询，返回 dict 列表。"""
+    db_path = db_path or schema_db_path()
     if not db_path.exists():
         raise FileNotFoundError(f"数据库不存在：{db_path}")
 

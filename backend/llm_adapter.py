@@ -12,11 +12,9 @@ import re
 from typing import Dict, List
 
 from .env import load_env
-from .knowledge import SCHEMA
-from .schema_loader import build_sql_system_prompt, templates
+from .schema_loader import build_sql_system_prompt, build_schema_prompt, templates
 
 load_env()
-SQL_SYSTEM = build_sql_system_prompt()
 
 SUMMARY_SYSTEM = (
     "你是数据分析师。用 2-3 句简洁中文总结查询结果，不要逐行复述所有数据。"
@@ -29,7 +27,7 @@ SUMMARY_SYSTEM = (
 
 def build_sql_prompt(question: str, docs: List[Dict[str, str]]) -> str:
     refs = "\n".join(f"[{d['type']}] {d['title']}: {d['text']}" for d in docs)
-    return f"用户问题：{question}\n\n检索到的资料：\n{refs}\n\n{SCHEMA}\n\n请输出 SQL："
+    return f"用户问题：{question}\n\n检索到的资料：\n{refs}\n\n{build_schema_prompt()}\n\n请输出 SQL："
 
 
 class RuleBasedAdapter:
@@ -74,7 +72,7 @@ class OpenAICompatibleAdapter:
         return resp.json()["choices"][0]["message"]["content"].strip()
 
     def generate_sql(self, question: str, docs: List[Dict[str, str]] = None) -> str:
-        return self._chat(SQL_SYSTEM, build_sql_prompt(question, docs or []))
+        return self._chat(build_sql_system_prompt(), build_sql_prompt(question, docs or []))
 
     def generate_summary(self, question: str, sql: str, rows: List[Dict]) -> str:
         sample_rows = rows[:50]

@@ -51,10 +51,13 @@ talk2query/
 │   ├── schema.yaml            # 默认销售 demo 的 schema
 │   ├── schema_olist.yaml      # Olist 电商数据集的 schema
 │   ├── env.py                 # 本地 .env 自动加载
+│   ├── import_profile.py      # 上传文件分析、类型推断、schema 草稿
+│   ├── schema_draft.py        # 大模型补充指标/规则/示例
+│   ├── profile_store.py       # 导入 profile 的保存与切换
 │   ├── schema_loader.py       # 读取 schema，生成提示词与知识库
 │   ├── schema_validate.py     # 启动时校验 schema
 │   ├── make_demo_data.py      # 生成完全虚构的演示数据
-│   ├── build_db.py            # 按 schema 从 Excel 生成 DuckDB
+│   ├── build_db.py            # 按 schema 从 CSV/Excel 生成 DuckDB
 │   ├── build_olist_db.py      # 从 Olist archive.zip 构建 DuckDB
 │   ├── knowledge.py           # BM25 + 重排检索
 │   ├── sql_guard.py           # sqlglot AST 只读校验
@@ -186,6 +189,22 @@ SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app -
 示例数据是 36 行电商订单，只有一张 `orders` 表，字段为品类、渠道、下单日期、金额等。
 
 > `backend/eval/questions.json` 的 60 题是针对当前日化数据的，换表后需要按新 schema 重新准备评测题。
+
+## 页面导入数据（单表 MVP）
+
+首页右上角新增 **导入数据**，可以在不重启服务的情况下导入一张 CSV / Excel：
+
+1. 选择文件
+2. 自动分析字段类型、空值、样例值
+3. 可点 **AI 建议**，让大模型补充指标、规则和示例问题
+4. 确认真实字段类型和表名
+5. 自动生成 `data/profiles/<name>/schema.yaml` 与 `data/profiles/<name>/data.duckdb`
+6. 当前服务立即切换到新数据源
+
+导入的数据和 profile 都在 `data/` 下，已被 `.gitignore` 忽略，不会上传。
+
+> 当前 MVP 只支持单表。多文件 / 多表关系推断是下一阶段。  
+> 如果启动时设置了 `SCHEMA_PATH`，页面切换只在本次运行有效；重启后会回到 `SCHEMA_PATH` 指定的 schema。
 
 ## 使用 Olist 公开数据集
 

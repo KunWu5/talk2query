@@ -13,7 +13,9 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
+import io
 import sys
 from datetime import date, datetime, time
 from pathlib import Path
@@ -82,6 +84,26 @@ def load_schema(path: Path):
         return yaml.safe_load(f)
 
 
+def _open_source(file_path: Path, sheet: str | None):
+    """返回 (需要关闭的对象, 表头, 行迭代器)。"""
+    suffix = file_path.suffix.lower()
+    if suffix in (".csv", ".tsv", ".txt"):
+        text = file_path.read_text(encoding="utf-8-sig", errors="replace")
+        sample = text[:8192]
+        try:
+            dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
+        except csv.Error:
+            dialect = csv.excel_tab if suffix == ".tsv" else csv.excel
+        reader = csv.reader(io.StringIO(text), dialect)
+        header = [str(v).strip() if v is not None else "" for v in next(reader, [])]
+        return None, header, reader
+    wb = load_workbook(file_path, data_only=True, read_only=True)
+    ws = wb[sheet] if sheet and sheet in wb.sheetnames else wb[wb.sheetnames[0]]
+    rows = ws.iter_rows(values_only=True)
+    header = [str(v).strip() if v is not None else "" for v in next(rows, [])]
+    return wb, header, rows
+
+
 def build(schema: dict, out_path: Path, mask_pii: bool = False):
     out_path.parent.mkdir(parents=True, exist_ok=True)
     for p in (out_path, Path(str(out_path) + ".wal")):
@@ -100,31 +122,32 @@ def build(schema: dict, out_path: Path, mask_pii: bool = False):
             file_path = ROOT / src.get("file", "")
             if not file_path.exists():
                 raise FileNotFoundError(f"数据文件不存在：{file_path}")
-            wb = load_workbook(file_path, data_only=True, read_only=True)
-            ws = wb[src["sheet"]]
-            rows = ws.iter_rows(values_only=True)
-            header = [str(v).strip() if v is not None else "" for v in next(rows)]
-            idx = {c["name"]: header.index(c["name"]) for c in cols if c["name"] in header}
-            missing = [c["name"] for c in cols if c["name"] not in idx]
-            if missing:
-                raise ValueError(f"{file_path.name}/{src['sheet']} 缺少列：{missing}")
+            handle, header, rows = _open_source(file_path, src.get("sheet"))
+            try:
+                idx = {c["name"]: header.index(c["name"]) for c in cols if c["name"] in header}
+                missing = [c["name"] for c in cols if c["name"] not in idx]
+                if missing:
+                    raise ValueError(f"{file_path.name} 缺少列：{missing}")
 
-            placeholders = ",".join("?" for _ in cols)
-            insert_sql = f'INSERT INTO "{name}" VALUES ({placeholders})'
-            batch = []
-            for r in rows:
-                vals = []
-                for c in cols:
-                    v = normalize(r[idx[c["name"]]] if idx[c["name"]] < len(r) else None, c.get("type", "text"))
-                    if mask_pii and c.get("pii"):
-                        v = mask(v)
-                    vals.append(v)
-                batch.append(vals)
-                if len(batch) >= 2000:
+                placeholders = ",".join("?" for _ in cols)
+                insert_sql = f'INSERT INTO "{name}" VALUES ({placeholders})'
+                batch = []
+                for r in rows:
+                    vals = []
+                    for c in cols:
+                        v = normalize(r[idx[c["name"]]] if idx[c["name"]] < len(r) else None, c.get("type", "text"))
+                        if mask_pii and c.get("pii"):
+                            v = mask(v)
+                        vals.append(v)
+                    batch.append(vals)
+                    if len(batch) >= 2000:
+                        con.executemany(insert_sql, batch)
+                        batch.clear()
+                if batch:
                     con.executemany(insert_sql, batch)
-                    batch.clear()
-            if batch:
-                con.executemany(insert_sql, batch)
+            finally:
+                if handle is not None:
+                    handle.close()
             count = con.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0]
             print(f"{name}: {count} rows")
         con.commit()

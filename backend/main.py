@@ -1,9 +1,11 @@
 """FastAPI 服务：RAG + SQL 校验 + 服务端执行 + 审计。"""
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
+import yaml
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -11,9 +13,17 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .audit import get_logs, init_audit, log_query
+from .build_db import build as build_database
 from .executor import execute
-from .knowledge import KNOWLEDGE, SCHEMA, retrieve
+from .import_profile import load_import, save_upload, suggest_draft, slugify as table_slug
+from .knowledge import clear_cache as clear_knowledge_cache
+from .knowledge import knowledge, retrieve, schema_text
 from .llm_adapter import create_adapter
+from .profile_store import (
+    profile_dir, schema_path, set_active, list_profiles,
+    slugify as profile_slug_name,
+)
+from .schema_draft import refine as refine_schema
 from .schema_loader import get_schema as load_schema_config, table_names
 from .schema_validate import validate_schema
 from .sql_guard import validate_sql
@@ -40,6 +50,26 @@ class AskRequest(BaseModel):
     question: str
 
 
+class ImportAnalyzeRequest(BaseModel):
+    filename: str
+    content_base64: str
+    sheet: Optional[str] = None
+
+
+class ImportDraftRequest(BaseModel):
+    import_id: str
+
+
+class ImportConfirmRequest(BaseModel):
+    import_id: str
+    profile_name: str
+    table_name: str
+    columns: List[Dict]
+    metrics: List[Dict] = []
+    rules: List[Dict] = []
+    examples: List[str] = []
+
+
 @app.get("/health")
 def health() -> Dict:
     return {"status": "ok", "adapter": type(adapter).__name__, "tables": table_names()}
@@ -48,8 +78,8 @@ def health() -> Dict:
 @app.get("/api/schema")
 def api_schema() -> Dict:
     return {
-        "schema": SCHEMA,
-        "knowledge": KNOWLEDGE,
+        "schema": schema_text(),
+        "knowledge": knowledge(),
         "allowed_tables": table_names(),
         "config": load_schema_config(),
     }
@@ -86,6 +116,86 @@ def selftest() -> Dict:
     except Exception as exc:
         log_query("后端自检", sql, "error", error=str(exc))
         return {"status": "error", "sql": sql, "error": str(exc)}
+
+
+@app.post("/api/import/analyze")
+def import_analyze(req: ImportAnalyzeRequest) -> Dict:
+    try:
+        meta = save_upload(req.filename, req.content_base64, req.sheet)
+        return {"status": "ok", **meta}
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
+@app.post("/api/import/draft")
+def import_draft(req: ImportDraftRequest) -> Dict:
+    try:
+        meta = load_import(req.import_id)
+        result = refine_schema(meta, meta["draft"])
+        return {"status": "ok", "import_id": req.import_id, **result}
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
+@app.get("/api/profiles")
+def api_profiles() -> Dict:
+    return {"status": "ok", "profiles": list_profiles()}
+
+
+@app.post("/api/import/confirm")
+def import_confirm(req: ImportConfirmRequest) -> Dict:
+    try:
+        meta = load_import(req.import_id)
+        profile_slug = profile_slug_name(req.profile_name or req.table_name)
+        table = table_slug(req.table_name or meta["table_name"])
+        allowed = {c["name"]: c for c in meta["columns"]}
+        columns = []
+        for c in req.columns:
+            name = str(c.get("name", ""))
+            typ = str(c.get("type", "text")).lower()
+            if name not in allowed:
+                raise ValueError(f"不允许新增列：{name}")
+            if typ not in {"text", "string", "number", "float", "integer", "int", "date", "timestamp"}:
+                raise ValueError(f"不支持的字段类型：{typ}")
+            columns.append({"name": name, "type": typ})
+        if not columns:
+            raise ValueError("至少保留一列")
+
+        base = suggest_draft(table, columns, int(meta.get("row_count", 0)))
+        base["metrics"] = req.metrics[:12]
+        base["rules"] = req.rules[:12]
+        base["examples"] = [str(x)[:80] for x in req.examples[:8]]
+
+        folder = profile_dir(profile_slug)
+        folder.mkdir(parents=True, exist_ok=True)
+        suffix = Path(meta["source_file"]).suffix
+        source = folder / f"source{suffix}"
+        shutil.copy2(meta["source_file"], source)
+        db = folder / "data.duckdb"
+        sp = schema_path(profile_slug)
+
+        table_cfg = base["tables"][0]
+        table_cfg["source"] = {
+            "file": source.relative_to(ROOT).as_posix(),
+            "sheet": meta.get("sheet") or "",
+        }
+        base["database"] = {"path": db.relative_to(ROOT).as_posix()}
+        sp.write_text(yaml.safe_dump(base, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+        build_database(base, db)
+        validate_schema(str(sp), check_db=True)
+        set_active(profile_slug)
+        clear_knowledge_cache()
+        return {
+            "status": "ok",
+            "profile": profile_slug,
+            "table": table,
+            "row_count": int(meta.get("row_count", 0)),
+            "schema_path": str(sp),
+            "database_path": str(db),
+        }
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
 
 
 @app.post("/api/ask")

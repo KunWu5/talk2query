@@ -327,4 +327,168 @@ $('copySql').onclick = () => {
   msg('SQL 已复制');
 };
 
+/* ---------- 导入数据 ---------- */
+let importState = null;
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function openImport() {
+  $('importModal').classList.remove('hidden');
+  $('importResult').classList.add('hidden');
+  $('importSuggest').textContent = '';
+  $('importWarnings').innerHTML = '';
+}
+
+function closeImport() {
+  $('importModal').classList.add('hidden');
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',', 2)[1] || '');
+    reader.onerror = () => reject(new Error('读取文件失败'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderImport(data) {
+  importState = data;
+  $('importResult').classList.remove('hidden');
+  $('importTable').value = data.table_name || '';
+  if (!$('importProfile').value) {
+    $('importProfile').value = (data.filename || 'dataset').replace(/\.[^.]+$/, '');
+  }
+  $('importMeta').textContent =
+    `文件：${data.filename}　行数：${data.row_count}　工作表：${data.sheet || 'CSV'}`;
+
+  const tbody = $('importColumns').querySelector('tbody');
+  tbody.innerHTML = '';
+  (data.columns || []).forEach(c => {
+    const tr = document.createElement('tr');
+    tr.dataset.name = c.name;
+    const name = document.createElement('td');
+    name.textContent = c.name;
+    const type = document.createElement('td');
+    const sel = document.createElement('select');
+    ['text', 'integer', 'number', 'date', 'timestamp'].forEach(t => {
+      const o = document.createElement('option');
+      o.value = t;
+      o.textContent = t;
+      if (t === c.type) o.selected = true;
+      sel.appendChild(o);
+    });
+    type.appendChild(sel);
+    const sample = document.createElement('td');
+    sample.className = 'sample';
+    sample.textContent = (c.samples || []).map(v => v === null ? '空' : String(v)).join('、') || '（空）';
+    tr.append(name, type, sample);
+    tbody.appendChild(tr);
+  });
+
+  const draft = data.draft || {};
+  const metrics = (draft.metrics || []).map(x => x.name).filter(Boolean).join('、') || '暂无';
+  const examples = (draft.examples || []).join(' / ') || '暂无';
+  $('importSuggest').innerHTML =
+    `<b>指标建议</b>：${escapeHtml(metrics)}<br><b>示例问题</b>：${escapeHtml(examples)}`;
+}
+
+$('importBtn').onclick = openImport;
+$('importClose').onclick = closeImport;
+$('importModal').onclick = (e) => { if (e.target === $('importModal')) closeImport(); };
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('importModal').classList.contains('hidden')) closeImport();
+});
+
+$('analyzeBtn').onclick = async () => {
+  const file = $('importFile').files?.[0];
+  if (!file) { msg('请选择 CSV 或 Excel 文件。', 'err'); return; }
+  const btn = $('analyzeBtn');
+  btn.disabled = true;
+  btn.textContent = '分析中…';
+  try {
+    const b64 = await fileToBase64(file);
+    const data = await request('/api/import/analyze', {
+      method: 'POST',
+      body: JSON.stringify({ filename: file.name, content_base64: b64 })
+    });
+    if (data.status !== 'ok') throw new Error(data.error || '分析失败');
+    renderImport(data);
+    $('importWarnings').innerHTML = '';
+  } catch (e) {
+    msg('分析失败：' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '分析文件';
+  }
+};
+
+$('draftBtn').onclick = async () => {
+  if (!importState) return;
+  const btn = $('draftBtn');
+  btn.disabled = true;
+  btn.textContent = 'AI 思考中…';
+  $('importWarnings').innerHTML = '';
+  try {
+    const data = await request('/api/import/draft', {
+      method: 'POST',
+      body: JSON.stringify({ import_id: importState.import_id })
+    });
+    if (data.status !== 'ok') throw new Error(data.error || '生成失败');
+    importState.draft = data.draft;
+    renderImport(importState);
+    const warnings = data.warnings || [];
+    $('importWarnings').innerHTML = warnings.length
+      ? `<div class="msg err">${escapeHtml(warnings.join('；'))}</div>`
+      : `<div class="msg ok">大模型建议已应用，请确认字段类型和指标口径。</div>`;
+  } catch (e) {
+    $('importWarnings').innerHTML = `<div class="msg err">${escapeHtml(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'AI 建议';
+  }
+};
+
+$('confirmBtn').onclick = async () => {
+  if (!importState) return;
+  const rows = [...$('importColumns').querySelectorAll('tbody tr')];
+  const columns = rows.map(tr => ({
+    name: tr.dataset.name,
+    type: tr.querySelector('select').value
+  }));
+  const draft = importState.draft || {};
+  const btn = $('confirmBtn');
+  btn.disabled = true;
+  btn.textContent = '建库中…';
+  try {
+    const data = await request('/api/import/confirm', {
+      method: 'POST',
+      body: JSON.stringify({
+        import_id: importState.import_id,
+        profile_name: $('importProfile').value.trim() || importState.table_name,
+        table_name: $('importTable').value.trim() || importState.table_name,
+        columns,
+        metrics: draft.metrics || [],
+        rules: draft.rules || [],
+        examples: draft.examples || []
+      })
+    });
+    if (data.status !== 'ok') throw new Error(data.error || '导入失败');
+    closeImport();
+    await loadMeta();
+    resetPanels();
+    msg(`已导入「${data.profile}」，共 ${data.row_count} 行，当前已切换。`);
+    importState = null;
+    $('importFile').value = '';
+    $('importProfile').value = '';
+  } catch (e) {
+    $('importWarnings').innerHTML = `<div class="msg err">${escapeHtml(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '确认导入';
+  }
+};
+
 await loadMeta();

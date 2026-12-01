@@ -10,11 +10,35 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.yaml"
+_RUNTIME_SCHEMA: Path | None = None
+
+
+def set_runtime_schema(path: str | Path | None) -> None:
+    """切换当前进程使用的 schema；导入新数据后无需重启。"""
+    global _RUNTIME_SCHEMA
+    _RUNTIME_SCHEMA = Path(path) if path else None
+    get_schema.cache_clear()
+
+
+def current_schema_path() -> Path:
+    if _RUNTIME_SCHEMA:
+        return _RUNTIME_SCHEMA
+    env = os.getenv("SCHEMA_PATH")
+    if env:
+        return Path(env)
+    try:
+        from .profile_store import active_schema_path
+        active = active_schema_path()
+        if active:
+            return active
+    except Exception:
+        pass
+    return SCHEMA_PATH
 
 
 @lru_cache(maxsize=8)
 def get_schema(path: str | None = None) -> Dict:
-    p = Path(path or os.getenv("SCHEMA_PATH") or SCHEMA_PATH)
+    p = Path(path) if path else current_schema_path()
     with p.open("r", encoding="utf-8") as f:
         return yaml.safe_load(f)
 
