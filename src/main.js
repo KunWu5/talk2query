@@ -1193,6 +1193,97 @@ async function openProfileDetail(name) {
   }
 }
 
+async function runFullQuality(name, btn) {
+  const old = document.getElementById('fullQualitySection');
+  if (old) old.remove();
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '检查中…';
+  try {
+    const data = await request(`/api/profiles/${encodeURIComponent(name)}/quality`, { method: 'POST' });
+    if (data.status !== 'ok') throw new Error(data.error || '检查失败');
+    renderFullQuality(data.report);
+    msg('全量质量检查完成');
+  } catch (e) {
+    msg('全量检查失败：' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+function renderFullQuality(report) {
+  const body = $('profileDetailBody');
+  const old = document.getElementById('fullQualitySection');
+  if (old) old.remove();
+  const section = document.createElement('div');
+  section.id = 'fullQualitySection';
+  section.className = 'detail-section full-quality';
+
+  const h = document.createElement('h5');
+  h.textContent = '全量质量检查';
+  const meta = document.createElement('div');
+  meta.className = 'profile-meta';
+  const totalRows = (report.tables || []).reduce((n, t) => n + (t.row_count || 0), 0);
+  meta.textContent = `${historyTime(report.generated_at)} · 耗时 ${(report.elapsed_ms / 1000).toFixed(1)}s · ${totalRows.toLocaleString('zh-CN')} 行 · ${report.warnings || 0} 个警告`;
+  section.append(h, meta);
+
+  (report.tables || []).forEach(t => {
+    const box = document.createElement('div');
+    box.className = 'fq-table';
+    const head = document.createElement('div');
+    head.className = 'fq-head';
+    const name = document.createElement('b');
+    name.textContent = t.name;
+    const info = document.createElement('span');
+    info.textContent = `${(t.row_count || 0).toLocaleString('zh-CN')} 行 · ${t.column_count || 0} 列`;
+    head.append(name, info);
+    if (t.theoretical_pk) {
+      const pk = document.createElement('span');
+      pk.className = 'fq-pk';
+      pk.textContent = `主键 ${t.theoretical_pk}`;
+      head.appendChild(pk);
+    }
+    box.appendChild(head);
+
+    const nulls = (t.columns || [])
+      .filter(c => c.null_rate > 0)
+      .sort((a, b) => b.null_rate - a.null_rate)
+      .slice(0, 8);
+    const cols = document.createElement('div');
+    cols.className = 'fq-nulls';
+    if (!nulls.length) {
+      cols.textContent = '所有字段无空值';
+    } else {
+      nulls.forEach(c => {
+        const chip = document.createElement('span');
+        chip.className = 'fq-null';
+        chip.textContent = `${c.name} ${(c.null_rate * 100).toFixed(1)}%`;
+        cols.appendChild(chip);
+      });
+    }
+    box.appendChild(cols);
+    section.appendChild(box);
+  });
+
+  const relTitle = document.createElement('h5');
+  relTitle.textContent = `关系质量（${(report.relationships || []).length}）`;
+  relTitle.style.marginTop = '10px';
+  section.appendChild(relTitle);
+  if ((report.relationships || []).length) {
+    const box = document.createElement('div');
+    box.className = 'import-quality';
+    report.relationships.forEach(q => box.appendChild(qualityRow(q)));
+    section.appendChild(box);
+  } else {
+    const none = document.createElement('div');
+    none.className = 'profile-meta';
+    none.textContent = '暂无关系';
+    section.appendChild(none);
+  }
+  body.appendChild(section);
+}
+
 function renderProfileDetail(p) {
   const body = $('profileDetailBody');
   body.innerHTML = '';
@@ -1223,6 +1314,10 @@ function renderProfileDetail(p) {
     activeBtn.onclick = () => activateProfile(p.name, activeBtn);
     actions.appendChild(activeBtn);
   }
+  const qualityBtn = document.createElement('button');
+  qualityBtn.textContent = '全量检查';
+  qualityBtn.onclick = () => runFullQuality(p.name, qualityBtn);
+  actions.appendChild(qualityBtn);
   const reimport = document.createElement('button');
   reimport.textContent = '重新导入';
   reimport.onclick = () => {

@@ -19,6 +19,7 @@ from .audit import (
     finish_query, get_logs, init_audit, list_history, set_favorite, start_query,
 )
 from .build_db import build as build_database
+from .data_quality import run_quality
 from .executor import execute
 from .import_profile import (
     cleanup_imports, delete_import, load_import, save_upload, save_upload_bytes,
@@ -198,6 +199,23 @@ def import_draft(req: ImportDraftRequest) -> Dict:
         else:
             result = refine_schema(meta, meta["draft"])
         return {"status": "ok", "import_id": req.import_id, **result}
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
+@app.post("/api/profiles/{name}/quality")
+def api_profile_quality(name: str) -> Dict:
+    try:
+        slug = profile_slug_name(name)
+        p = schema_path(slug)
+        if not p.exists():
+            raise FileNotFoundError(f"profile 不存在：{name}")
+        cfg = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        db = profile_dir(slug) / "data.duckdb"
+        if not db.exists():
+            raise FileNotFoundError("profile 数据库不存在")
+        report = run_quality(db, cfg.get("tables") or [], cfg.get("relationships") or [])
+        return {"status": "ok", "profile": slug, "report": report}
     except Exception as exc:
         return {"status": "error", "error": str(exc)}
 
