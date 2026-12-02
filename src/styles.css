@@ -186,6 +186,15 @@ td.empty{color:#9ca3af;font-style:italic}
 .history-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .history-actions button{padding:4px 9px;font-size:11.5px}
 .history-empty{padding:24px 8px;text-align:center;color:#9ca3af;font-size:12.5px}
+.chart-panel{width:min(980px,100%)}
+.chart-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.chart-toolbar .profile-meta{margin-right:auto}
+.chart-toolbar select{max-width:220px;padding:5px 8px;font-size:12px}
+.chart-toolbar button{padding:5px 10px;font-size:12px}
+.chart-toolbar button.active{background:#111827;color:#fff;border-color:#111827}
+.chart-box{border:1px solid var(--line);border-radius:9px;background:#fff;padding:8px;min-height:380px;overflow:auto}
+.chart-box svg{display:block;width:100%;height:auto}
+.chart-empty{padding:80px 10px;text-align:center;color:#9ca3af;font-size:12.5px}
 
 @media (max-width:1300px){
   :root{--sidebar-w:220px;--page-pad:14px}

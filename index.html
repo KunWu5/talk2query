@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>语询 Talk2Query · LLM 驱动的自然语言查询工作台</title>
-  <link rel="stylesheet" href="./src/styles.css?v=20261202g" />
+  <link rel="stylesheet" href="./src/styles.css?v=20261202i" />
 </head>
 <body>
   <header>
@@ -76,6 +76,7 @@
             <span>③ 查询结果</span>
             <span class="result-tools">
               <span id="rowCount" class="pill">0 行</span>
+              <button id="showChart" disabled>查看图表</button>
               <button id="copyRows" disabled>复制结果</button>
               <button id="downloadCsv" disabled>下载 CSV</button>
             </span>
@@ -198,6 +199,27 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261202g"></script>
+  <div id="chartModal" class="import-overlay hidden">
+    <div class="import-panel chart-panel">
+      <div class="import-head">
+        <div>
+          <h3>结果图表</h3>
+          <p>自动识别分类和数值列，快速看排行或趋势。</p>
+        </div>
+        <button id="chartClose" class="icon-btn" aria-label="关闭">×</button>
+      </div>
+      <div class="import-body">
+        <div class="chart-toolbar">
+          <span id="chartMeta" class="profile-meta"></span>
+          <select id="chartMetric"></select>
+          <button id="chartBar" class="active">柱状图</button>
+          <button id="chartLine">折线图</button>
+        </div>
+        <div id="chartBox" class="chart-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js?v=20261202i"></script>
 </body>
 </html>

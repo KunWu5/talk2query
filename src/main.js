@@ -226,6 +226,7 @@ function fillResult(data) {
   $('sqlBox').textContent = data.sql || '';
   renderRows(lastRows);
   $('rowCount').textContent = (data.row_count ?? lastRows.length) + ' 行';
+  $('showChart').disabled = !lastRows.length;
   $('copyRows').disabled = !lastRows.length;
   $('downloadCsv').disabled = !lastRows.length;
   renderSummary(data.summary || '', lastRows);
@@ -291,12 +292,139 @@ $('downloadCsv').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
+/* ---------- 结果图表 ---------- */
+let chartType = 'bar';
+
+function numericValue(v) {
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  if (typeof v === 'string' && v.trim() !== '') {
+    const n = Number(v.replace(/,/g, ''));
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function chartFields() {
+  const fields = resultFields();
+  const numeric = [];
+  const labels = [];
+  fields.forEach(f => {
+    const values = lastRows.slice(0, 50).map(r => r[f]).filter(v => v !== null && v !== undefined && v !== '');
+    if (!values.length) return;
+    const nums = values.map(numericValue).filter(v => v !== null);
+    if (nums.length === values.length) numeric.push(f);
+    else labels.push(f);
+  });
+  return { fields, numeric, labels };
+}
+
+function chartLabel(row, labelField) {
+  const s = String(row[labelField] ?? '');
+  return s.replace('T00:00:00', '').slice(0, 28);
+}
+
+function chartSvg(rows, labelField, valueField) {
+  const width = 900;
+  const height = 420;
+  const m = { l: 130, r: 92, t: 18, b: 38 };
+  const plotW = width - m.l - m.r;
+  const plotH = height - m.t - m.b;
+  const items = rows.map(r => ({
+    label: chartLabel(r, labelField),
+    value: numericValue(r[valueField])
+  })).filter(x => x.value !== null);
+  if (!items.length) return '<div class="chart-empty">没有可绘制的数值。</div>';
+  const max = Math.max(...items.map(x => Math.abs(x.value)), 1);
+  const esc = escapeHtml;
+
+  if (chartType === 'bar') {
+    const shown = items.slice(0, 12);
+    const rowH = plotH / Math.max(shown.length, 1);
+    const barH = Math.min(28, rowH * 0.62);
+    let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
+    svg += `<line x1="${m.l}" y1="${m.t}" x2="${m.l}" y2="${m.t + plotH}" stroke="#d1d5db"/>`;
+    shown.forEach((item, i) => {
+      const y = m.t + i * rowH + (rowH - barH) / 2;
+      const w = Math.max(2, (Math.abs(item.value) / max) * plotW);
+      svg += `<text x="${m.l - 9}" y="${y + barH * .7}" text-anchor="end" font-size="12" fill="#4b5563">${esc(item.label)}</text>`;
+      svg += `<rect x="${m.l}" y="${y}" width="${w}" height="${barH}" rx="3" fill="#2563eb" opacity="${Math.max(.55, 1 - i * .04)}"/>`;
+      svg += `<text x="${m.l + w + 7}" y="${y + barH * .72}" font-size="12" fill="#374151">${esc(item.value.toLocaleString('zh-CN'))}</text>`;
+    });
+    svg += '</svg>';
+    return svg;
+  }
+
+  const shown = items.slice(0, 60);
+  const pointStep = shown.length > 1 ? plotW / (shown.length - 1) : 0;
+  const y = v => m.t + plotH - (Math.max(v, 0) / max) * plotH;
+  let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
+  for (let i = 0; i <= 4; i++) {
+    const yy = m.t + plotH * i / 4;
+    const val = max * (1 - i / 4);
+    svg += `<line x1="${m.l}" y1="${yy}" x2="${m.l + plotW}" y2="${yy}" stroke="#eef2f7"/>`;
+    svg += `<text x="${m.l - 9}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#9ca3af">${esc(val.toLocaleString('zh-CN', { maximumFractionDigits: 0 }))}</text>`;
+  }
+  const points = shown.map((it, i) => ({ x: m.l + i * pointStep, y: y(it.value), ...it }));
+  svg += `<polyline points="${points.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#2563eb" stroke-width="2.5"/>`;
+  points.forEach(p => { svg += `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#2563eb"><title>${esc(p.label)}: ${esc(p.value.toLocaleString('zh-CN'))}</title></circle>`; });
+  const step = Math.max(1, Math.ceil(shown.length / 8));
+  points.forEach((p, i) => {
+    if (i % step === 0 || i === points.length - 1) {
+      svg += `<text x="${p.x}" y="${height - 14}" text-anchor="middle" font-size="10.5" fill="#6b7280">${esc(p.label)}</text>`;
+    }
+  });
+  svg += '</svg>';
+  return svg;
+}
+
+function renderChart() {
+  const { numeric, labels } = chartFields();
+  const valueField = $('chartMetric').value;
+  const labelField = labels[0] || resultFields()[0];
+  if (!lastRows.length || !valueField || !labelField) {
+    $('chartBox').innerHTML = '<div class="chart-empty">当前结果没有合适的分类列和数值列。</div>';
+    $('chartMeta').textContent = '';
+    return;
+  }
+  const rows = chartType === 'bar'
+    ? [...lastRows].sort((a, b) => (numericValue(b[valueField]) || 0) - (numericValue(a[valueField]) || 0))
+    : lastRows;
+  $('chartMeta').textContent = `${labelField} · ${valueField} · ${rows.length} 行`;
+  $('chartBox').innerHTML = chartSvg(rows, labelField, valueField);
+}
+
+function openChart() {
+  if (!lastRows.length) return;
+  const { numeric, labels } = chartFields();
+  if (!numeric.length || !labels.length) {
+    msg('当前结果没有可绘制的分类列和数值列', 'err');
+    return;
+  }
+  $('chartMetric').innerHTML = numeric.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
+  const labelValues = lastRows.slice(0, 8).map(r => String(r[labels[0]] ?? ''));
+  const looksTime = labelValues.some(v => /^\d{4}[-/]\d{1,2}/.test(v)) || /月|日期|date|month/i.test(labels[0]);
+  chartType = looksTime ? 'line' : 'bar';
+  $('chartBar').classList.toggle('active', chartType === 'bar');
+  $('chartLine').classList.toggle('active', chartType === 'line');
+  $('chartModal').classList.remove('hidden');
+  renderChart();
+}
+
+$('showChart').onclick = openChart;
+$('chartMetric').onchange = renderChart;
+$('chartBar').onclick = () => { chartType = 'bar'; $('chartBar').classList.add('active'); $('chartLine').classList.remove('active'); renderChart(); };
+$('chartLine').onclick = () => { chartType = 'line'; $('chartLine').classList.add('active'); $('chartBar').classList.remove('active'); renderChart(); };
+$('chartClose').onclick = () => $('chartModal').classList.add('hidden');
+$('chartModal').onclick = (e) => { if (e.target === $('chartModal')) $('chartModal').classList.add('hidden'); };
+
 function resetPanels() {
   resetSteps();
   lastRows = [];
   lastQuestion = '';
+  $('showChart').disabled = true;
   $('copyRows').disabled = true;
   $('downloadCsv').disabled = true;
+  $('chartModal').classList.add('hidden');
   $('rag').innerHTML = '';
   $('ragCount').textContent = '0 条';
   $('sqlBox').classList.add('hidden');
@@ -1242,6 +1370,7 @@ document.addEventListener('keydown', (e) => {
     $('profilesModal').classList.add('hidden');
   }
   if (e.key === 'Escape' && !$('historyModal').classList.contains('hidden')) closeHistory();
+  if (e.key === 'Escape' && !$('chartModal').classList.contains('hidden')) $('chartModal').classList.add('hidden');
 });
 
 await loadMeta();
