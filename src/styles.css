@@ -176,6 +176,12 @@ td.empty{color:#9ca3af;font-style:italic}
 .history-meta{font-size:11px;color:#9ca3af;margin-top:3px}
 .history-star{border:0;background:transparent;color:#d1d5db;font-size:19px;line-height:1;padding:0 2px}
 .history-star.on{color:#f59e0b}
+.history-item.open{border-radius:9px 9px 0 0;border-color:#c7d2fe;background:#f8faff}
+.history-detail{border:1px solid #c7d2fe;border-top:0;border-radius:0 0 9px 9px;background:#f8faff;padding:8px 11px 10px}
+.history-sql{margin:0;max-height:180px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:6px;padding:8px;font-size:11.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.history-error{margin-top:7px;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:6px 8px;font-size:11.5px;overflow-wrap:anywhere}
+.history-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.history-actions button{padding:4px 9px;font-size:11.5px}
 .history-empty{padding:24px 8px;text-align:center;color:#9ca3af;font-size:12.5px}
 
 @media (max-width:1300px){

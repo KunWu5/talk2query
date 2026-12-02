@@ -392,6 +392,8 @@ function renderHistory(items) {
     return;
   }
   items.forEach(item => {
+    const wrap = document.createElement('div');
+    wrap.className = 'history-item-wrap';
     const row = document.createElement('div');
     row.className = 'history-item';
     const main = document.createElement('div');
@@ -403,7 +405,7 @@ function renderHistory(items) {
     meta.className = 'history-meta';
     const status = item.status === 'success' ? '成功' : item.status === 'error' ? '失败' : item.status;
     const dur = item.duration_ms ? `${(item.duration_ms / 1000).toFixed(1)}s` : '—';
-    meta.textContent = `${historyTime(item.ts)} · ${status} · ${item.rows || 0} 行 · ${dur}`;
+    meta.textContent = `${historyTime(item.ts)} · ${status} · ${item.rows || 0} 行 · ${dur} · 点击查看详情`;
     main.append(q, meta);
 
     const star = document.createElement('button');
@@ -427,13 +429,61 @@ function renderHistory(items) {
       }
     };
 
-    row.append(main, star);
-    row.onclick = () => {
+    const detail = document.createElement('div');
+    detail.className = 'history-detail hidden';
+    detail.onclick = (e) => e.stopPropagation();
+
+    const sql = document.createElement('pre');
+    sql.className = 'history-sql';
+    sql.textContent = item.sql || '当时没有生成 SQL。';
+    detail.appendChild(sql);
+
+    if (item.error) {
+      const err = document.createElement('div');
+      err.className = 'history-error';
+      err.textContent = `错误：${item.error}`;
+      detail.appendChild(err);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'history-actions';
+    const rerun = document.createElement('button');
+    rerun.className = 'primary';
+    rerun.textContent = '重新执行';
+    rerun.onclick = () => {
+      closeHistory();
+      $('question').value = item.question;
+      ask(item.question);
+    };
+    const copy = document.createElement('button');
+    copy.textContent = '复制 SQL';
+    copy.disabled = !item.sql;
+    copy.onclick = async () => {
+      try {
+        await copyText(item.sql);
+        msg('SQL 已复制');
+      } catch (err) {
+        msg('复制失败：' + err.message, 'err');
+      }
+    };
+    const fill = document.createElement('button');
+    fill.textContent = '回填问题';
+    fill.onclick = () => {
       closeHistory();
       $('question').value = item.question;
       $('question').focus();
     };
-    box.appendChild(row);
+    actions.append(rerun, copy, fill);
+    detail.appendChild(actions);
+
+    row.append(main, star);
+    row.onclick = () => {
+      const opening = detail.classList.contains('hidden');
+      detail.classList.toggle('hidden');
+      row.classList.toggle('open', opening);
+    };
+    wrap.append(row, detail);
+    box.appendChild(wrap);
   });
 }
 
