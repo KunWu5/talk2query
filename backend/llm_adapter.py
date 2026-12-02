@@ -25,15 +25,31 @@ SUMMARY_SYSTEM = (
 )
 
 
-def build_sql_prompt(question: str, docs: List[Dict[str, str]]) -> str:
+def build_sql_prompt(question: str, docs: List[Dict[str, str]],
+                     context: List[Dict[str, str]] | None = None) -> str:
     refs = "\n".join(f"[{d['type']}] {d['title']}: {d['text']}" for d in docs)
-    return f"用户问题：{question}\n\n检索到的资料：\n{refs}\n\n{build_schema_prompt()}\n\n请输出 SQL："
+    history = ""
+    if context:
+        parts = []
+        for i, turn in enumerate(context[-3:], 1):
+            parts.append(
+                f"第{i}轮问题：{turn.get('question', '')}\n"
+                f"第{i}轮 SQL：{turn.get('sql', '')}"
+            )
+        history = (
+            "\n\n对话历史（越靠后越新）：\n" + "\n\n".join(parts) +
+            "\n\n请把当前问题当作追问来理解：如果当前问题省略了维度、筛选条件或时间范围，"
+            "要结合上一轮 SQL 补全；如果当前问题是明确的新问题，则不要强行沿用上一轮的限制。"
+            "只输出当前这一问对应的完整 SELECT。"
+        )
+    return f"用户问题：{question}{history}\n\n检索到的资料：\n{refs}\n\n{build_schema_prompt()}\n\n请输出 SQL："
 
 
 class RuleBasedAdapter:
     """规则版：覆盖常见问法，保证项目零配置可运行。"""
 
-    def generate_sql(self, question: str, docs: List[Dict[str, str]] = None) -> str:
+    def generate_sql(self, question: str, docs: List[Dict[str, str]] = None,
+                     context: List[Dict[str, str]] | None = None) -> str:
         for item in templates():
             if re.search(item["pattern"], question, flags=re.I):
                 return item["sql"].strip()
@@ -71,8 +87,12 @@ class OpenAICompatibleAdapter:
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"].strip()
 
-    def generate_sql(self, question: str, docs: List[Dict[str, str]] = None) -> str:
-        return self._chat(build_sql_system_prompt(), build_sql_prompt(question, docs or []))
+    def generate_sql(self, question: str, docs: List[Dict[str, str]] = None,
+                     context: List[Dict[str, str]] | None = None) -> str:
+        return self._chat(
+            build_sql_system_prompt(),
+            build_sql_prompt(question, docs or [], context or []),
+        )
 
     def generate_summary(self, question: str, sql: str, rows: List[Dict]) -> str:
         sample_rows = rows[:50]

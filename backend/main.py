@@ -57,6 +57,7 @@ def startup() -> None:
 
 class AskRequest(BaseModel):
     question: str
+    context: Optional[List[Dict[str, str]]] = None
 
 
 class ImportAnalyzeRequest(BaseModel):
@@ -391,6 +392,12 @@ def ask(req: AskRequest) -> Dict:
     question = req.question.strip()
     if not question:
         return {"status": "error", "error": "问题不能为空"}
+    context = []
+    for turn in (req.context or [])[-3:]:
+        q = str(turn.get("question", "")).strip()[:500]
+        s = str(turn.get("sql", "")).strip()[:4000]
+        if q and s:
+            context.append({"question": q, "sql": s})
 
     docs = retrieve(question)
     sql = None
@@ -399,7 +406,7 @@ def ask(req: AskRequest) -> Dict:
     t0 = time.monotonic()
     log_id = start_query(question, None, profile=profile)
     try:
-        raw_sql = adapter.generate_sql(question, docs)
+        raw_sql = adapter.generate_sql(question, docs, context)
         sql = validate_sql(raw_sql)
         rows: List[Dict] = execute(sql)
         summary = adapter.generate_summary(question, sql, rows)

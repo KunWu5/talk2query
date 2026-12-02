@@ -40,6 +40,9 @@ select{border:1px solid var(--line);border-radius:8px;padding:10px 12px;backgrou
 textarea{width:100%;min-height:100px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:13px 15px;font:17px/1.6 inherit;outline:none}
 textarea:focus{border-color:#93c5fd;box-shadow:0 0 0 3px rgba(59,130,246,.10)}
 .examples{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
+.context-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:5px 9px;border:1px solid #dbeafe;background:#eff6ff;border-radius:7px;font-size:11.5px;color:#1e40af}
+.context-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.context-bar button{padding:2px 8px;font-size:11px;background:#fff;border-color:#bfdbfe;color:#1d4ed8;white-space:nowrap}
 .chip{border:1px solid #e5e7eb;background:#f9fafb;border-radius:999px;padding:7px 13px;font-size:14px;color:#4b5563;cursor:pointer}
 .chip:hover{background:#eff6ff;border-color:#bfdbfe;color:var(--blue)}
 .block{margin-top:20px}

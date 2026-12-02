@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 let busy = false;
 let lastRows = [];
 let lastQuestion = '';
+let conversation = [];
 
 /* ---------- 通用 UI ---------- */
 function setStep(i, state) {
@@ -336,7 +337,10 @@ async function loadMeta() {
       const b = document.createElement('button');
       b.className = 'chip';
       b.textContent = q;
-      b.onclick = () => { $('question').value = q; };
+      b.onclick = () => {
+        resetConversation();
+        $('question').value = q;
+      };
       box.appendChild(b);
     });
   } catch (e) {
@@ -347,6 +351,24 @@ async function loadMeta() {
 }
 
 /* ---------- 提问 ---------- */
+function renderContext() {
+  const bar = $('contextBar');
+  if (!conversation.length) {
+    bar.classList.add('hidden');
+    $('contextText').textContent = '';
+    return;
+  }
+  const last = conversation[conversation.length - 1];
+  bar.classList.remove('hidden');
+  $('contextText').textContent = `基于上一问：${last.question}`;
+  $('contextText').title = conversation.map((t, i) => `${i + 1}. ${t.question}`).join('\n');
+}
+
+function resetConversation() {
+  conversation = [];
+  renderContext();
+}
+
 async function ask(question) {
   if (busy) return;
   if (!question) { msg('请输入问题。', 'err'); return; }
@@ -355,11 +377,15 @@ async function ask(question) {
   setStep(0, 'done');
   setStep(1, 'active');
   try {
+    const context = conversation.slice(-3);
     const data = await request('/api/ask', {
       method: 'POST',
-      body: JSON.stringify({ question })
+      body: JSON.stringify({ question, context })
     });
     if (data.status !== 'ok') throw new Error(data.error || '后端处理失败');
+    conversation.push({ question: data.question || question, sql: data.sql || '' });
+    conversation = conversation.slice(-3);
+    renderContext();
     for (let i = 1; i < 7; i++) setStep(i, 'done');
     fillResult(data);
   } catch (e) {
@@ -371,6 +397,13 @@ async function ask(question) {
 }
 
 $('askBtn').onclick = () => ask($('question').value.trim());
+$('newChatBtn').onclick = () => {
+  resetConversation();
+  resetPanels();
+  $('question').value = '';
+  $('question').focus();
+  msg('已开始新对话');
+};
 
 /* ---------- 查询历史 ---------- */
 let historyMode = 'recent';
@@ -452,6 +485,7 @@ function renderHistory(items) {
     rerun.textContent = '重新执行';
     rerun.onclick = () => {
       closeHistory();
+      resetConversation();
       $('question').value = item.question;
       ask(item.question);
     };
@@ -470,6 +504,7 @@ function renderHistory(items) {
     fill.textContent = '回填问题';
     fill.onclick = () => {
       closeHistory();
+      resetConversation();
       $('question').value = item.question;
       $('question').focus();
     };

@@ -223,6 +223,8 @@ SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app -
 
 查询结果支持 **复制结果**（制表符，可直接粘贴 Excel）和 **下载 CSV**（UTF-8 BOM，Excel 打开不乱码）。
 
+提问后可以继续追问，例如先问「各州销售额排行」，再问「只看 SP 呢」「按月拆开呢」。输入框下方会显示「基于上一问」，点 **新对话** 清空上下文。
+
 导入的数据和 profile 都在 `data/` 下，已被 `.gitignore` 忽略，不会上传。
 
 Docker 运行时会把 `./data` 挂载到容器里，所以导入的 profile 在重启后仍然存在。
