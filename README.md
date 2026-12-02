@@ -19,24 +19,6 @@
 
 前端只负责展示，不直接连数据库、不直接调模型。
 
-## 界面预览
-
-### 工作台：提问、SQL、结果、解读
-
-![工作台](docs/screenshots/01-workbench.png)
-
-### 查询结果图表
-
-![结果图表](docs/screenshots/02-chart.png)
-
-### 查询历史与收藏
-
-![查询历史](docs/screenshots/03-history.png)
-
-### 全量数据质量检查
-
-![全量质量检查](docs/screenshots/04-quality.png)
-
 ## 架构
 
 ```mermaid
@@ -65,6 +47,24 @@ flowchart LR
 ```
 
 前端不直接连数据库、不直接调模型。数据库文件、模型密钥、SQL 校验和审计都留在服务端；导出走独立的服务端流式接口，不受页面 1000 行展示限制。
+
+## 界面预览
+
+### 工作台：提问、SQL、结果、解读
+
+![工作台](docs/screenshots/01-workbench.png)
+
+### 查询结果图表
+
+![结果图表](docs/screenshots/02-chart.png)
+
+### 查询历史与收藏
+
+![查询历史](docs/screenshots/03-history.png)
+
+### 全量数据质量检查
+
+![全量质量检查](docs/screenshots/04-quality.png)
 
 ## 功能
 
