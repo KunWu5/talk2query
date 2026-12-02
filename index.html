@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>语询 Talk2Query · LLM 驱动的自然语言查询工作台</title>
-  <link rel="stylesheet" href="./src/styles.css?v=20261202a" />
+  <link rel="stylesheet" href="./src/styles.css?v=20261202b" />
 </head>
 <body>
   <header>
@@ -68,7 +68,14 @@
           <pre id="sqlBox" class="hidden"></pre>
         </div>
         <div class="block">
-          <div class="block-title"><span>③ 查询结果</span><span id="rowCount" class="pill">0 行</span></div>
+          <div class="block-title">
+            <span>③ 查询结果</span>
+            <span class="result-tools">
+              <span id="rowCount" class="pill">0 行</span>
+              <button id="copyRows" disabled>复制结果</button>
+              <button id="downloadCsv" disabled>下载 CSV</button>
+            </span>
+          </div>
           <div class="tablewrap"><table id="resultTable"><thead></thead><tbody></tbody></table></div>
         </div>
       </div>
@@ -187,6 +194,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261202a"></script>
+  <script type="module" src="./src/main.js?v=20261202b"></script>
 </body>
 </html>

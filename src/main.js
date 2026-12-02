@@ -2,6 +2,8 @@ import { API_BASE } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 let busy = false;
+let lastRows = [];
+let lastQuestion = '';
 
 /* ---------- 通用 UI ---------- */
 function setStep(i, state) {
@@ -216,16 +218,84 @@ function renderSummary(text, rows) {
 }
 
 function fillResult(data) {
+  lastRows = data.rows || [];
+  lastQuestion = data.question || $('question').value.trim() || 'query_result';
   renderDocs(data.docs || []);
   $('sqlBox').classList.remove('hidden');
   $('sqlBox').textContent = data.sql || '';
-  renderRows(data.rows || []);
-  $('rowCount').textContent = (data.row_count ?? (data.rows || []).length) + ' 行';
-  renderSummary(data.summary || '', data.rows || []);
+  renderRows(lastRows);
+  $('rowCount').textContent = (data.row_count ?? lastRows.length) + ' 行';
+  $('copyRows').disabled = !lastRows.length;
+  $('downloadCsv').disabled = !lastRows.length;
+  renderSummary(data.summary || '', lastRows);
 }
+
+function resultFields() {
+  return lastRows.length ? Object.keys(lastRows[0]) : [];
+}
+
+function csvCell(value) {
+  const s = value === null || value === undefined ? '' : String(value);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function tsvCell(value) {
+  const s = value === null || value === undefined ? '' : String(value);
+  return s.replace(/[\t\n\r]+/g, ' ');
+}
+
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  ta.remove();
+}
+
+$('copyRows').onclick = async () => {
+  if (!lastRows.length) return;
+  const fields = resultFields();
+  const lines = [fields.map(tsvCell).join('\t')];
+  lastRows.forEach(row => lines.push(fields.map(f => tsvCell(row[f])).join('\t')));
+  try {
+    await copyText(lines.join('\n'));
+    msg(`已复制 ${lastRows.length} 行结果`);
+  } catch (e) {
+    msg('复制失败：' + e.message, 'err');
+  }
+};
+
+$('downloadCsv').onclick = () => {
+  if (!lastRows.length) return;
+  const fields = resultFields();
+  const lines = [fields.map(csvCell).join(',')];
+  lastRows.forEach(row => lines.push(fields.map(f => csvCell(row[f])).join(',')));
+  const csv = '\ufeff' + lines.join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safe = String(lastQuestion).replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, '_').slice(0, 60) || 'query_result';
+  a.href = url;
+  a.download = `${safe}_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
 
 function resetPanels() {
   resetSteps();
+  lastRows = [];
+  lastQuestion = '';
+  $('copyRows').disabled = true;
+  $('downloadCsv').disabled = true;
   $('rag').innerHTML = '';
   $('ragCount').textContent = '0 条';
   $('sqlBox').classList.add('hidden');
@@ -421,9 +491,13 @@ $('selfTestBtn').onclick = async () => {
   }
 };
 
-$('copySql').onclick = () => {
-  navigator.clipboard?.writeText($('sqlBox').textContent);
-  msg('SQL 已复制');
+$('copySql').onclick = async () => {
+  try {
+    await copyText($('sqlBox').textContent);
+    msg('SQL 已复制');
+  } catch (e) {
+    msg('复制失败：' + e.message, 'err');
+  }
 };
 
 /* ---------- 导入数据 ---------- */
