@@ -51,6 +51,15 @@ app.add_middleware(
 adapter = create_adapter()
 
 
+@app.middleware("http")
+async def no_cache_frontend(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path in ("/", "/index.html") or request.url.path.startswith("/src/"):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+    return response
+
+
 @app.on_event("startup")
 def startup() -> None:
     validate_schema(check_db=True)
