@@ -219,6 +219,8 @@ SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app -
 
 质量结果会写入 schema，并在数据源详情里展示；质量低只警告，不阻塞导入。
 
+右上角 **查询历史** 可以查看当前数据源最近 30 条查询；点击记录会回填问题，星标可收藏，收藏列表单独查看。历史按数据源隔离，并记录耗时与执行状态。
+
 导入的数据和 profile 都在 `data/` 下，已被 `.gitignore` 忽略，不会上传。
 
 Docker 运行时会把 `./data` 挂载到容器里，所以导入的 profile 在重启后仍然存在。

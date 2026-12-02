@@ -302,6 +302,105 @@ async function ask(question) {
 
 $('askBtn').onclick = () => ask($('question').value.trim());
 
+/* ---------- 查询历史 ---------- */
+let historyMode = 'recent';
+
+function historyTime(ts) {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return ts || '';
+  return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+function renderHistory(items) {
+  const box = $('historyList');
+  box.innerHTML = '';
+  if (!items.length) {
+    const empty = document.createElement('div');
+    empty.className = 'history-empty';
+    empty.textContent = historyMode === 'favorites' ? '还没有收藏问题。' : '还没有查询记录。';
+    box.appendChild(empty);
+    return;
+  }
+  items.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'history-item';
+    const main = document.createElement('div');
+    main.className = 'history-main';
+    const q = document.createElement('div');
+    q.className = 'history-question';
+    q.textContent = item.question;
+    const meta = document.createElement('div');
+    meta.className = 'history-meta';
+    const status = item.status === 'success' ? '成功' : item.status === 'error' ? '失败' : item.status;
+    const dur = item.duration_ms ? `${(item.duration_ms / 1000).toFixed(1)}s` : '—';
+    meta.textContent = `${historyTime(item.ts)} · ${status} · ${item.rows || 0} 行 · ${dur}`;
+    main.append(q, meta);
+
+    const star = document.createElement('button');
+    star.className = `history-star ${item.favorite ? 'on' : ''}`;
+    star.textContent = item.favorite ? '★' : '☆';
+    star.title = item.favorite ? '取消收藏' : '收藏';
+    star.onclick = async (e) => {
+      e.stopPropagation();
+      star.disabled = true;
+      try {
+        const res = await request(`/api/history/${item.id}/favorite`, {
+          method: 'POST',
+          body: JSON.stringify({ favorite: !item.favorite })
+        });
+        if (res.status !== 'ok') throw new Error(res.error || '收藏失败');
+        await loadHistory();
+      } catch (err) {
+        msg(err.message, 'err');
+      } finally {
+        star.disabled = false;
+      }
+    };
+
+    row.append(main, star);
+    row.onclick = () => {
+      closeHistory();
+      $('question').value = item.question;
+      $('question').focus();
+    };
+    box.appendChild(row);
+  });
+}
+
+async function loadHistory() {
+  const box = $('historyList');
+  box.innerHTML = '<div class="history-empty">加载中…</div>';
+  try {
+    const data = await request(`/api/history?limit=30&favorites=${historyMode === 'favorites'}`);
+    if (data.status !== 'ok') throw new Error(data.error || '加载失败');
+    renderHistory(data.history || []);
+  } catch (e) {
+    box.innerHTML = `<div class="msg err">${escapeHtml(e.message)}</div>`;
+  }
+}
+
+function setHistoryMode(mode) {
+  historyMode = mode;
+  $('historyRecentTab').classList.toggle('active', mode === 'recent');
+  $('historyFavTab').classList.toggle('active', mode === 'favorites');
+  loadHistory();
+}
+
+function openHistory() {
+  $('historyModal').classList.remove('hidden');
+  setHistoryMode('recent');
+}
+
+function closeHistory() {
+  $('historyModal').classList.add('hidden');
+}
+
+$('historyBtn').onclick = openHistory;
+$('historyClose').onclick = closeHistory;
+$('historyModal').onclick = (e) => { if (e.target === $('historyModal')) closeHistory(); };
+$('historyRecentTab').onclick = () => setHistoryMode('recent');
+$('historyFavTab').onclick = () => setHistoryMode('favorites');
+
 $('selfTestBtn').onclick = async () => {
   if (busy) return;
   setBusy(true);
@@ -983,6 +1082,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('profilesModal').classList.contains('hidden')) {
     $('profilesModal').classList.add('hidden');
   }
+  if (e.key === 'Escape' && !$('historyModal').classList.contains('hidden')) closeHistory();
 });
 
 await loadMeta();

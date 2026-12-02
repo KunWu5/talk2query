@@ -161,6 +161,19 @@ td.empty{color:#9ca3af;font-style:italic}
 .detail-rel{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;background:#f8fafc;border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-bottom:5px;color:#374151;overflow-wrap:anywhere}
 .detail-list{margin:0;padding-left:18px;font-size:12.5px;color:#4b5563;line-height:1.65}
 .detail-list li{margin:2px 0}
+.history-panel{width:min(760px,100%)}
+.history-tabs{display:flex;gap:6px;margin-bottom:12px}
+.history-tabs button{padding:6px 12px;font-size:12.5px;border-radius:999px;background:#fff;color:#6b7280}
+.history-tabs button.active{background:#111827;color:#fff;border-color:#111827}
+.history-list{display:flex;flex-direction:column;gap:7px}
+.history-item{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:#fff;cursor:pointer}
+.history-item:hover{border-color:#c7d2fe;background:#f8faff}
+.history-main{flex:1;min-width:0}
+.history-question{font-size:13px;color:#111827;line-height:1.45;overflow-wrap:anywhere}
+.history-meta{font-size:11px;color:#9ca3af;margin-top:3px}
+.history-star{border:0;background:transparent;color:#d1d5db;font-size:19px;line-height:1;padding:0 2px}
+.history-star.on{color:#f59e0b}
+.history-empty{padding:24px 8px;text-align:center;color:#9ca3af;font-size:12.5px}
 
 @media (max-width:1300px){
   :root{--sidebar-w:220px;--page-pad:14px}

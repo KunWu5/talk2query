@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import re
 import shutil
+import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -14,7 +15,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from .audit import finish_query, get_logs, init_audit, start_query
+from .audit import (
+    finish_query, get_logs, init_audit, list_history, set_favorite, start_query,
+)
 from .build_db import build as build_database
 from .executor import execute
 from .import_profile import (
@@ -25,7 +28,7 @@ from .knowledge import clear_cache as clear_knowledge_cache
 from .knowledge import knowledge, retrieve, schema_text
 from .llm_adapter import create_adapter
 from .profile_store import (
-    profile_dir, schema_path, set_active, list_profiles,
+    get_active, profile_dir, schema_path, set_active, list_profiles,
     slugify as profile_slug_name,
 )
 from .schema_draft import refine as refine_schema, refine_multi as refine_multi_schema
@@ -66,6 +69,10 @@ class ImportDraftRequest(BaseModel):
     import_id: str
 
 
+class FavoriteRequest(BaseModel):
+    favorite: bool
+
+
 class ImportConfirmRequest(BaseModel):
     import_id: str
     profile_name: str
@@ -98,6 +105,28 @@ def api_logs(limit: int = 50) -> Dict:
     return get_logs(limit)
 
 
+@app.get("/api/history")
+def api_history(limit: int = 20, favorites: bool = False) -> Dict:
+    profile = get_active() or ""
+    if not profile:
+        return {"status": "ok", "profile": "", "history": []}
+    return {
+        "status": "ok",
+        "profile": profile,
+        "history": list_history(profile, limit, favorites_only=favorites),
+    }
+
+
+@app.post("/api/history/{log_id}/favorite")
+def api_history_favorite(log_id: int, req: FavoriteRequest) -> Dict:
+    profile = get_active() or ""
+    if not profile:
+        return {"status": "error", "error": "没有激活的数据源"}
+    if not set_favorite(log_id, req.favorite, profile):
+        return {"status": "error", "error": "记录不存在或不属于当前数据源"}
+    return {"status": "ok"}
+
+
 @app.get("/dashboard", response_class=FileResponse)
 def dashboard() -> FileResponse:
     path = Path(__file__).resolve().parent / "dashboard.html"
@@ -111,10 +140,12 @@ def selftest() -> Dict:
     if not tables:
         return {"status": "error", "error": "schema 中没有配置任何表"}
     sql = f'SELECT * FROM "{tables[0]}" LIMIT 10'
-    log_id = start_query("后端自检", sql)
+    t0 = time.monotonic()
+    log_id = start_query("后端自检", sql, profile="system")
     try:
         rows = execute(sql)
-        finish_query(log_id, "后端自检", sql, "success", rows=len(rows))
+        finish_query(log_id, "后端自检", sql, "success", rows=len(rows),
+                     profile="system", duration_ms=int((time.monotonic() - t0) * 1000))
         return {
             "status": "ok",
             "sql": sql,
@@ -123,7 +154,8 @@ def selftest() -> Dict:
             "summary": f"后端自检完成：SQL 校验通过，DuckDB 返回 {len(rows)} 行。",
         }
     except Exception as exc:
-        finish_query(log_id, "后端自检", sql, "error", error=str(exc))
+        finish_query(log_id, "后端自检", sql, "error", error=str(exc),
+                     profile="system", duration_ms=int((time.monotonic() - t0) * 1000))
         return {"status": "error", "sql": sql, "error": str(exc)}
 
 
@@ -363,13 +395,16 @@ def ask(req: AskRequest) -> Dict:
     docs = retrieve(question)
     sql = None
     raw_sql = None
-    log_id = start_query(question, None)
+    profile = get_active() or ""
+    t0 = time.monotonic()
+    log_id = start_query(question, None, profile=profile)
     try:
         raw_sql = adapter.generate_sql(question, docs)
         sql = validate_sql(raw_sql)
         rows: List[Dict] = execute(sql)
         summary = adapter.generate_summary(question, sql, rows)
-        finish_query(log_id, question, sql, "success", rows=len(rows))
+        finish_query(log_id, question, sql, "success", rows=len(rows),
+                     profile=profile, duration_ms=int((time.monotonic() - t0) * 1000))
         return {
             "status": "ok",
             "question": question,
@@ -380,7 +415,8 @@ def ask(req: AskRequest) -> Dict:
             "summary": summary,
         }
     except Exception as exc:
-        finish_query(log_id, question, sql or raw_sql, "error", error=str(exc))
+        finish_query(log_id, question, sql or raw_sql, "error", error=str(exc),
+                     profile=profile, duration_ms=int((time.monotonic() - t0) * 1000))
         return {
             "status": "error",
             "question": question,

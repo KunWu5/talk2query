@@ -15,6 +15,7 @@
     <div class="top-actions">
       <a id="profilesBtn" class="top-link top-action" role="button" tabindex="0">数据源</a>
       <a id="importBtn" class="top-link top-action" role="button" tabindex="0">导入数据</a>
+      <a id="historyBtn" class="top-link top-action" role="button" tabindex="0">查询历史</a>
       <a class="top-link" href="/dashboard" target="_blank">日志分析</a>
       <span id="backendStatus" class="status">后端连接中…</span>
     </div>
@@ -163,6 +164,25 @@
           <button id="profileBack" class="detail-back">← 返回数据源</button>
           <div id="profileDetailBody"></div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="historyModal" class="import-overlay hidden">
+    <div class="import-panel history-panel">
+      <div class="import-head">
+        <div>
+          <h3>查询历史</h3>
+          <p>查看当前数据源最近问过的问题，点击可直接回填。</p>
+        </div>
+        <button id="historyClose" class="icon-btn" aria-label="关闭">×</button>
+      </div>
+      <div class="import-body">
+        <div class="history-tabs">
+          <button id="historyRecentTab" class="active">最近查询</button>
+          <button id="historyFavTab">我的收藏</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
       </div>
     </div>
   </div>
