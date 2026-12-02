@@ -145,6 +145,10 @@ docker compose up --build
 | POST | `/api/ask` | 输入 `{"question": "..."}`，返回 RAG 片段、SQL、结果、总结 |
 | GET | `/api/selftest` | 不调用模型，执行一条后端自检 SQL |
 | GET | `/api/logs` | 查询统计、失败原因、最近记录 |
+| GET | `/api/history` | 当前数据源最近查询；`favorites=1` 只看收藏 |
+| POST | `/api/history/{id}/favorite` | 收藏/取消收藏，body `{"favorite": true}` |
+| POST | `/api/export` | 服务端全量 CSV 导出，body `{"sql": "...", "filename": "..."}` |
+| POST | `/api/profiles/{name}/quality` | 全量数据质量检查 |
 | GET | `/dashboard` | 查询日志与失败分析面板 |
 
 请求示例：
@@ -344,7 +348,15 @@ SQL 生成后不会直接执行，必须通过 `backend/sql_guard.py`：
 - 查询超时中断和最大返回行数限制
 - 每条 SQL 执行前先写 `running` 审计记录，结束后更新为 success/error
 
-> 当前 `/api/ask` 和 `/dashboard` 没有鉴权，适合本地演示。公网部署请加 API Key、限流和反向代理鉴权。
+> 当前 `/api/ask`、`/api/export` 和 `/dashboard` 没有鉴权，适合本地演示。公网部署请加 API Key、限流和反向代理鉴权。
+
+## 已知限制
+
+- 查询展示和复制结果最多 1000 行；完整明细请用「下载 CSV」。
+- `/api/export` 默认最多 200 万行、60 秒；超过上限会报错，不会静默截断。
+- 导出 SQL 仍会经过只读校验和白名单检查，不能导出未授权表。
+- 查询历史只显示升级后带 profile 的记录；旧日志没有数据源信息。
+- 当前是本地单用户版本，无登录、权限、审计归档和定时任务。
 
 ## 测试与评测
 
