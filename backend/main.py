@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 import yaml
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -20,6 +21,7 @@ from .audit import (
 )
 from .build_db import build as build_database
 from .data_quality import run_quality
+from .export import content_disposition, csv_stream, prepare_export
 from .executor import execute
 from .import_profile import (
     cleanup_imports, delete_import, load_import, save_upload, save_upload_bytes,
@@ -73,6 +75,11 @@ class ImportDraftRequest(BaseModel):
 
 class FavoriteRequest(BaseModel):
     favorite: bool
+
+
+class ExportRequest(BaseModel):
+    sql: str
+    filename: str = "query_result"
 
 
 class ImportConfirmRequest(BaseModel):
@@ -218,6 +225,22 @@ def api_profile_quality(name: str) -> Dict:
         return {"status": "ok", "profile": slug, "report": report}
     except Exception as exc:
         return {"status": "error", "error": str(exc)}
+
+
+@app.post("/api/export")
+def api_export(req: ExportRequest) -> StreamingResponse:
+    try:
+        sql, count = prepare_export(req.sql)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return StreamingResponse(
+        csv_stream(sql, count, req.filename),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": content_disposition(req.filename),
+            "X-Export-Rows": str(count),
+        },
+    )
 
 
 @app.get("/api/profiles")
