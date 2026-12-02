@@ -37,6 +37,35 @@
 
 ![全量质量检查](docs/screenshots/04-quality.png)
 
+## 架构
+
+```mermaid
+flowchart LR
+    U[用户] --> F[浏览器工作台<br/>只负责展示与交互]
+
+    subgraph S[FastAPI 服务端]
+        A[API 统一入口]
+        R[RAG 检索<br/>schema / 指标 / 规则]
+        L[LLM<br/>生成 SQL]
+        G[SQL 守卫<br/>AST / 白名单 / 只读]
+        D[(DuckDB<br/>本地分析数据)]
+        Q[数据源与质量<br/>profile / 全量检查]
+        E[全量 CSV<br/>流式导出]
+        H[(审计日志<br/>问题 / SQL / 耗时)]
+        A --> R --> L --> G --> D
+        A --> Q
+        A --> E
+        A --> H
+    end
+
+    F -->|/api/ask| A
+    F -->|/api/export| E
+    D -->|结果| A
+    A -->|SQL / 结果 / 总结| F
+```
+
+前端不直接连数据库、不直接调模型。数据库文件、模型密钥、SQL 校验和审计都留在服务端；导出走独立的服务端流式接口，不受页面 1000 行展示限制。
+
 ## 功能
 
 - **全栈链路**：浏览器 → FastAPI `/api/ask` → DuckDB → 结果返回
