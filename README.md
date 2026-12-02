@@ -19,16 +19,39 @@
 
 前端只负责展示，不直接连数据库、不直接调模型。
 
+## 界面预览
+
+### 工作台：提问、SQL、结果、解读
+
+![工作台](docs/screenshots/01-workbench.png)
+
+### 查询结果图表
+
+![结果图表](docs/screenshots/02-chart.png)
+
+### 查询历史与收藏
+
+![查询历史](docs/screenshots/03-history.png)
+
+### 全量数据质量检查
+
+![全量质量检查](docs/screenshots/04-quality.png)
+
 ## 功能
 
 - **全栈链路**：浏览器 → FastAPI `/api/ask` → DuckDB → 结果返回
-- **Schema 驱动**：换表只改 `backend/schema.yaml`，不改 Python 代码
+- **数据源管理**：ZIP/CSV/Excel 导入、类型推断、关系编辑、profile 切换/删除/重新导入
+- **Schema 驱动**：换表只改 `schema.yaml`，不改 Python 代码
 - **RAG 检索**：BM25 粗排 + 标题/类型/关键词重排
 - **SQL 安全**：`sqlglot` AST 校验、表白名单、只读执行、超时与行数限制
-- **查询审计**：每次请求记录问题、SQL、状态、行数和错误（审计日志使用独立 SQLite 文件）
+- **多轮追问**：保留最近 3 轮上下文，支持「只看 SP 呢」「按月拆开呢」
+- **查询历史**：当前数据源历史、收藏、SQL/错误详情、一键重跑
+- **结果操作**：复制结果、下载完整 CSV（服务端流式导出，不受 1000 行展示限制）、柱状图/折线图
+- **数据质量**：导入样本检查 + 全量行数/空值/唯一值/关系覆盖率扫描
+- **查询审计**：每次请求记录问题、SQL、状态、行数和耗时（审计日志使用独立 SQLite 文件）
 - **失败分析面板**：`/dashboard` 展示成功率、失败原因和最近查询
-- **评测**：60 题自然语言问题 + 标准 SQL，统计生成准确率
-- **测试与 CI**：pytest + GitHub Actions
+- **评测**：Olist 20 题自然语言评测，当前 20/20
+- **测试与 CI**：pytest（14 个测试）+ GitHub Actions
 - **Docker**：`docker compose up --build` 一条命令启动
 
 ## 目录结构
