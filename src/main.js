@@ -127,7 +127,7 @@ function appendInline(parent, text) {
 function parseSummarySections(text) {
   const raw = String(text || '').trim();
   if (!raw) return null;
-  const re = /(?:^|\n)\s*(事实|业务含义|验证建议)\s*[：:]\s*/g;
+  const re = /(?:^|\n)\s*(事实|业务发现|业务含义|验证建议)\s*[：:]\s*/g;
   const hits = [];
   let m;
   while ((m = re.exec(raw)) !== null) {
@@ -236,8 +236,9 @@ function renderSummary(text, rows) {
     notes.appendChild(p);
   }
   const sections = parseSummarySections(text);
-  if (sections && (sections['业务含义'] || sections['验证建议'])) {
-    appendInsightBlock(notes, '业务含义', sections['业务含义']);
+  const finding = sections && (sections['业务发现'] || sections['业务含义']);
+  if (sections && (finding || sections['验证建议'])) {
+    appendInsightBlock(notes, '业务发现', finding);
     appendInsightBlock(notes, '验证建议', sections['验证建议']);
   } else {
     const sentences = String(text || '')
@@ -917,7 +918,7 @@ function resetPanels() {
   $('sqlBox').textContent = '';
   $('summaryLead').textContent = '提问后自动生成关键结论。';
   $('summaryHighlights').innerHTML = '<div class="summary-placeholder">暂无数据</div>';
-  $('summaryNotes').textContent = '业务含义与验证建议会显示在这里。';
+  $('summaryNotes').textContent = '业务发现与验证建议会显示在这里。';
   $('resultTable').querySelector('thead').innerHTML = '';
   $('resultTable').querySelector('tbody').innerHTML = '';
   $('rowCount').textContent = '0 行';
