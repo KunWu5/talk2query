@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
   <title>语询 Talk2Query</title>
-  <link rel="stylesheet" href="./src/styles.css?v=20261205a" />
+  <link rel="stylesheet" href="./src/styles.css?v=20261205b" />
 </head>
 <body>
   <header>
@@ -204,22 +204,26 @@
       <div class="import-head">
         <div>
           <h3>结果图表</h3>
-          <p>自动识别分类和数值列，快速看排行或趋势。</p>
+          <p>按场景选择对比、趋势、占比或相关关系。</p>
         </div>
         <button id="chartClose" class="icon-btn" aria-label="关闭">×</button>
       </div>
       <div class="import-body">
         <div class="chart-toolbar">
           <span id="chartMeta" class="profile-meta"></span>
-          <select id="chartMetric"></select>
+          <select id="chartMetric" title="数值列 / 散点图 X 轴"></select>
+          <select id="chartMetricY" class="hidden" title="散点图 Y 轴"></select>
           <button id="chartBar" class="active">柱状图</button>
           <button id="chartLine">折线图</button>
+          <button id="chartPie">饼图</button>
+          <button id="chartScatter">散点图</button>
+          <span id="chartHint" class="chart-hint"></span>
         </div>
         <div id="chartBox" class="chart-box"></div>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261205a"></script>
+  <script type="module" src="./src/main.js?v=20261205b"></script>
 </body>
 </html>

@@ -382,7 +382,7 @@ function chartLabel(row, labelField) {
   return s.replace('T00:00:00', '').slice(0, 28);
 }
 
-function chartSvg(rows, labelField, valueField) {
+function chartSvg(rows, labelField, valueField, xField) {
   const width = 900;
   const height = 420;
   const m = { l: 130, r: 92, t: 18, b: 38 };
@@ -393,6 +393,9 @@ function chartSvg(rows, labelField, valueField) {
     value: numericValue(r[valueField])
   })).filter(x => x.value !== null);
   if (!items.length) return '<div class="chart-empty">没有可绘制的数值。</div>';
+  if (chartType === 'pie') return pieSvg(items);
+  if (chartType === 'scatter') return scatterSvg(rows, labelField, xField, valueField);
+
   const max = Math.max(...items.map(x => Math.abs(x.value)), 1);
   const esc = escapeHtml;
 
@@ -436,43 +439,173 @@ function chartSvg(rows, labelField, valueField) {
   return svg;
 }
 
+function pieSvg(items) {
+  const colors = ['#2563eb', '#0f766e', '#d97706', '#7c3aed', '#db2777', '#059669', '#dc2626', '#64748b', '#94a3b8'];
+  const positive = items.filter(x => x.value > 0).sort((a, b) => b.value - a.value);
+  if (!positive.length) return '<div class="chart-empty">没有可展示的正数占比数据。</div>';
+  const total = positive.reduce((s, x) => s + x.value, 0);
+  const shown = positive.length > 8
+    ? positive.slice(0, 7).concat([{ label: '其他', value: positive.slice(7).reduce((s, x) => s + x.value, 0) }])
+    : positive;
+  const esc = escapeHtml;
+  const width = 900, height = 420, cx = 300, cy = 210, r = 138;
+  let angle = -Math.PI / 2;
+  let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
+  shown.forEach((item, i) => {
+    const sweep = item.value / total * Math.PI * 2;
+    const end = angle + sweep;
+    const x1 = cx + r * Math.cos(angle), y1 = cy + r * Math.sin(angle);
+    const x2 = cx + r * Math.cos(end), y2 = cy + r * Math.sin(end);
+    const large = sweep > Math.PI ? 1 : 0;
+    if (shown.length === 1) {
+      svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${colors[0]}"/>`;
+    } else {
+      svg += `<path d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${colors[i % colors.length]}" stroke="#fff" stroke-width="2"/>`;
+    }
+    angle = end;
+  });
+  const startY = 86;
+  const rowH = 34;
+  shown.forEach((item, i) => {
+    const y = startY + i * rowH;
+    const pct = (item.value / total * 100).toFixed(1);
+    svg += `<rect x="520" y="${y - 11}" width="12" height="12" rx="3" fill="${colors[i % colors.length]}"/>`;
+    svg += `<text x="540" y="${y}" font-size="12.5" fill="#374151">${esc(item.label.slice(0, 18))}</text>`;
+    svg += `<text x="700" y="${y}" text-anchor="end" font-size="12" fill="#111827">${esc(pct)}%</text>`;
+    svg += `<text x="730" y="${y}" font-size="12" fill="#6b7280">${esc(item.value.toLocaleString('zh-CN', { maximumFractionDigits: 0 }))}</text>`;
+  });
+  if (positive.length > 8) {
+    svg += `<text x="520" y="${startY + shown.length * rowH + 10}" font-size="11" fill="#9ca3af">前 7 类 + 其他</text>`;
+  }
+  svg += '</svg>';
+  return svg;
+}
+
+function scatterSvg(rows, labelField, xField, yField) {
+  const points = rows.map(r => ({
+    label: chartLabel(r, labelField),
+    x: numericValue(r[xField]),
+    y: numericValue(r[yField])
+  })).filter(p => p.x !== null && p.y !== null).slice(0, 300);
+  if (points.length < 2) return '<div class="chart-empty">散点图至少需要两个数值点。</div>';
+  const esc = escapeHtml;
+  const width = 900, height = 420;
+  const m = { l: 72, r: 28, t: 22, b: 48 };
+  const plotW = width - m.l - m.r, plotH = height - m.t - m.b;
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  let xmin = Math.min(...xs), xmax = Math.max(...xs), ymin = Math.min(...ys), ymax = Math.max(...ys);
+  if (xmin === xmax) { xmin -= 1; xmax += 1; }
+  if (ymin === ymax) { ymin -= 1; ymax += 1; }
+  const padX = (xmax - xmin) * .06, padY = (ymax - ymin) * .08;
+  xmin -= padX; xmax += padX; ymin -= padY; ymax += padY;
+  const px = x => m.l + (x - xmin) / (xmax - xmin) * plotW;
+  const py = y => m.t + plotH - (y - ymin) / (ymax - ymin) * plotH;
+  const fmt = v => Math.abs(v) >= 1000 ? (v / 1000).toFixed(0) + 'k' : Number(v.toFixed(1)).toLocaleString('zh-CN');
+  let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
+  for (let i = 0; i <= 4; i++) {
+    const yy = m.t + plotH * i / 4;
+    const val = ymax - (ymax - ymin) * i / 4;
+    svg += `<line x1="${m.l}" y1="${yy}" x2="${m.l + plotW}" y2="${yy}" stroke="#eef2f7"/>`;
+    svg += `<text x="${m.l - 8}" y="${yy + 4}" text-anchor="end" font-size="10.5" fill="#9ca3af">${esc(fmt(val))}</text>`;
+  }
+  for (let i = 0; i <= 4; i++) {
+    const xx = m.l + plotW * i / 4;
+    const val = xmin + (xmax - xmin) * i / 4;
+    svg += `<line x1="${xx}" y1="${m.t}" x2="${xx}" y2="${m.t + plotH}" stroke="#f8fafc"/>`;
+    svg += `<text x="${xx}" y="${height - 18}" text-anchor="middle" font-size="10.5" fill="#9ca3af">${esc(fmt(val))}</text>`;
+  }
+  points.forEach(p => {
+    svg += `<circle cx="${px(p.x).toFixed(1)}" cy="${py(p.y).toFixed(1)}" r="4" fill="#2563eb" opacity=".72"><title>${esc(p.label)} · ${esc(xField)}=${esc(p.x.toLocaleString('zh-CN'))} · ${esc(yField)}=${esc(p.y.toLocaleString('zh-CN'))}</title></circle>`;
+  });
+  svg += `<text x="${m.l + plotW / 2}" y="${height - 2}" text-anchor="middle" font-size="11" fill="#64748b">${esc(xField)}</text>`;
+  svg += `<text x="${m.l}" y="12" font-size="11" fill="#64748b">${esc(yField)}</text>`;
+  svg += '</svg>';
+  return svg;
+}
+
+function chartCapabilities() {
+  const { numeric, labels } = chartFields();
+  const values = numeric.length
+    ? lastRows.map(r => numericValue(r[numeric[0]])).filter(v => v !== null)
+    : [];
+  const hasPie = !!numeric.length && !!labels.length && values.length === lastRows.length
+    && values.every(v => v >= 0) && values.some(v => v > 0);
+  const hasScatter = numeric.length >= 2 && lastRows.length >= 3;
+  return { numeric, labels, hasPie, hasScatter };
+}
+
+function recommendChart(caps) {
+  const { numeric, labels, hasPie, hasScatter } = caps;
+  const labelValues = labels.length ? lastRows.slice(0, 8).map(r => String(r[labels[0]] ?? '')) : [];
+  const looksTime = labelValues.some(v => /^\d{4}[-/]\d{1,2}/.test(v)) || (labels[0] && /月|日期|date|month/i.test(labels[0]));
+  if (looksTime) return { type: 'line', reason: '时间序列看趋势' };
+  if (hasPie && /占比|比例|份额|构成|分布/.test(lastQuestion || '')) return { type: 'pie', reason: '看各部分占比' };
+  if (hasScatter) return { type: 'scatter', reason: '看两个数值的关系' };
+  return { type: 'bar', reason: '对比不同类别的数值' };
+}
+
+function updateChartControls() {
+  const caps = chartCapabilities();
+  const active = { bar: 'chartBar', line: 'chartLine', pie: 'chartPie', scatter: 'chartScatter' };
+  Object.entries(active).forEach(([type, id]) => {
+    const btn = $(id);
+    btn.classList.toggle('active', chartType === type);
+  });
+  $('chartPie').disabled = !caps.hasPie;
+  $('chartScatter').disabled = !caps.hasScatter;
+  $('chartMetricY').classList.toggle('hidden', chartType !== 'scatter');
+  $('chartMetric').title = chartType === 'scatter' ? '散点图 X 轴' : '数值列';
+  $('chartMetricY').title = '散点图 Y 轴';
+}
+
 function renderChart() {
   const { numeric, labels } = chartFields();
-  const valueField = $('chartMetric').value;
+  const primary = $('chartMetric').value;
+  const secondary = $('chartMetricY').value;
   const labelField = labels[0] || resultFields()[0];
-  if (!lastRows.length || !valueField || !labelField) {
+  const valueField = chartType === 'scatter' ? (secondary || numeric[1] || primary) : primary;
+  const xField = chartType === 'scatter' ? primary : null;
+  if (!lastRows.length || !valueField || !labelField || (chartType === 'scatter' && !xField)) {
     $('chartBox').innerHTML = '<div class="chart-empty">当前结果没有合适的分类列和数值列。</div>';
     $('chartMeta').textContent = '';
     return;
   }
-  const rows = chartType === 'bar'
+  const rows = chartType === 'bar' || chartType === 'pie'
     ? [...lastRows].sort((a, b) => (numericValue(b[valueField]) || 0) - (numericValue(a[valueField]) || 0))
     : lastRows;
-  $('chartMeta').textContent = `${labelField} · ${valueField} · ${rows.length} 行`;
-  $('chartBox').innerHTML = chartSvg(rows, labelField, valueField);
+  $('chartMeta').textContent = chartType === 'scatter'
+    ? `${xField} × ${valueField} · ${rows.length} 点`
+    : `${labelField} · ${valueField} · ${rows.length} 行`;
+  $('chartBox').innerHTML = chartSvg(rows, labelField, valueField, xField);
 }
 
 function openChart() {
   if (!lastRows.length) return;
-  const { numeric, labels } = chartFields();
-  if (!numeric.length || !labels.length) {
+  const caps = chartCapabilities();
+  if (!caps.numeric.length || (!caps.labels.length && caps.numeric.length < 2)) {
     msg('当前结果没有可绘制的分类列和数值列', 'err');
     return;
   }
-  $('chartMetric').innerHTML = numeric.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
-  const labelValues = lastRows.slice(0, 8).map(r => String(r[labels[0]] ?? ''));
-  const looksTime = labelValues.some(v => /^\d{4}[-/]\d{1,2}/.test(v)) || /月|日期|date|month/i.test(labels[0]);
-  chartType = looksTime ? 'line' : 'bar';
-  $('chartBar').classList.toggle('active', chartType === 'bar');
-  $('chartLine').classList.toggle('active', chartType === 'line');
+  const opts = caps.numeric.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
+  $('chartMetric').innerHTML = opts;
+  $('chartMetricY').innerHTML = opts;
+  $('chartMetric').value = caps.numeric[0];
+  $('chartMetricY').value = caps.numeric[1] || caps.numeric[0];
+  const rec = recommendChart(caps);
+  chartType = rec.type;
+  $('chartHint').textContent = `推荐：${rec.reason}`;
+  updateChartControls();
   $('chartModal').classList.remove('hidden');
   renderChart();
 }
 
 $('showChart').onclick = openChart;
 $('chartMetric').onchange = renderChart;
-$('chartBar').onclick = () => { chartType = 'bar'; $('chartBar').classList.add('active'); $('chartLine').classList.remove('active'); renderChart(); };
-$('chartLine').onclick = () => { chartType = 'line'; $('chartLine').classList.add('active'); $('chartBar').classList.remove('active'); renderChart(); };
+$('chartMetricY').onchange = renderChart;
+$('chartBar').onclick = () => { chartType = 'bar'; updateChartControls(); renderChart(); };
+$('chartLine').onclick = () => { chartType = 'line'; updateChartControls(); renderChart(); };
+$('chartPie').onclick = () => { if (!$('chartPie').disabled) { chartType = 'pie'; updateChartControls(); renderChart(); } };
+$('chartScatter').onclick = () => { if (!$('chartScatter').disabled) { chartType = 'scatter'; updateChartControls(); renderChart(); } };
 $('chartClose').onclick = () => $('chartModal').classList.add('hidden');
 $('chartModal').onclick = (e) => { if (e.target === $('chartModal')) $('chartModal').classList.add('hidden'); };
 

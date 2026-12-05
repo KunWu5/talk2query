@@ -194,6 +194,8 @@ td.empty{color:#9ca3af;font-style:italic}
 .chart-toolbar select{max-width:220px;padding:5px 8px;font-size:12px}
 .chart-toolbar button{padding:5px 10px;font-size:12px}
 .chart-toolbar button.active{background:#111827;color:#fff;border-color:#111827}
+.chart-toolbar button:disabled{opacity:.4;cursor:not-allowed}
+.chart-hint{font-size:11.5px;color:#0f766e;background:#f0fdfa;border:1px solid #99f6e4;border-radius:999px;padding:3px 8px;white-space:nowrap}
 .chart-box{border:1px solid var(--line);border-radius:9px;background:#fff;padding:8px;min-height:380px;overflow:auto}
 .chart-box svg{display:block;width:100%;height:auto}
 .chart-empty{padding:80px 10px;text-align:center;color:#9ca3af;font-size:12.5px}
