@@ -124,6 +124,37 @@ function appendInline(parent, text) {
   });
 }
 
+function parseSummarySections(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+  const re = /(?:^|\n)\s*(事实|业务含义|验证建议)\s*[：:]\s*/g;
+  const hits = [];
+  let m;
+  while ((m = re.exec(raw)) !== null) {
+    hits.push({ label: m[1], start: m.index, contentStart: re.lastIndex });
+  }
+  if (!hits.length) return null;
+  const out = {};
+  hits.forEach((hit, i) => {
+    const end = i + 1 < hits.length ? hits[i + 1].start : raw.length;
+    out[hit.label] = raw.slice(hit.contentStart, end).trim();
+  });
+  return out;
+}
+
+function appendInsightBlock(parent, label, text) {
+  if (!text) return;
+  const block = document.createElement('div');
+  block.className = 'insight-block';
+  const title = document.createElement('div');
+  title.className = 'insight-label';
+  title.textContent = label;
+  const p = document.createElement('p');
+  p.textContent = text;
+  block.append(title, p);
+  parent.appendChild(block);
+}
+
 function renderSummary(text, rows) {
   const lead = $('summaryLead');
   const hl = $('summaryHighlights');
@@ -199,21 +230,27 @@ function renderSummary(text, rows) {
   });
 
   const hasEmpty = emptyItems.length > 0;
-  const sentences = String(text || '')
-    .split(/(?<=[。！？])/)
-    .map(s => s.trim())
-    .filter(Boolean);
   if (hasEmpty) {
     const p = document.createElement('p');
     p.textContent = '存在空分类记录，建议核查数据质量；这些记录没有从结果中过滤。';
     notes.appendChild(p);
   }
-  (sentences.length ? sentences.slice(0, 4) : [text]).forEach(s => {
-    if (!s) return;
-    const p = document.createElement('p');
-    appendInline(p, s);
-    notes.appendChild(p);
-  });
+  const sections = parseSummarySections(text);
+  if (sections && (sections['业务含义'] || sections['验证建议'])) {
+    appendInsightBlock(notes, '业务含义', sections['业务含义']);
+    appendInsightBlock(notes, '验证建议', sections['验证建议']);
+  } else {
+    const sentences = String(text || '')
+      .split(/(?<=[。！？])/)
+      .map(s => s.trim())
+      .filter(Boolean);
+    (sentences.length ? sentences.slice(0, 4) : [text]).forEach(s => {
+      if (!s) return;
+      const p = document.createElement('p');
+      appendInline(p, s);
+      notes.appendChild(p);
+    });
+  }
   if (!notes.childElementCount) {
     notes.textContent = '模型没有返回额外解读。';
   }
@@ -454,7 +491,7 @@ function resetPanels() {
   $('sqlBox').textContent = '';
   $('summaryLead').textContent = '提问后自动生成关键结论。';
   $('summaryHighlights').innerHTML = '<div class="summary-placeholder">暂无数据</div>';
-  $('summaryNotes').textContent = '连接模型后，这里会显示更自然的业务解读。';
+  $('summaryNotes').textContent = '业务含义与验证建议会显示在这里。';
   $('resultTable').querySelector('thead').innerHTML = '';
   $('resultTable').querySelector('tbody').innerHTML = '';
   $('rowCount').textContent = '0 行';
