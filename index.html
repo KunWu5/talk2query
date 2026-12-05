@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
   <title>语询 Talk2Query</title>
-  <link rel="stylesheet" href="./src/styles.css?v=20261205b" />
+  <link rel="stylesheet" href="./src/styles.css?v=20261205d" />
 </head>
 <body>
   <header>
@@ -204,19 +204,30 @@
       <div class="import-head">
         <div>
           <h3>结果图表</h3>
-          <p>按场景选择对比、趋势、占比或相关关系。</p>
+          <p>按数据形态选择对比、趋势、占比、分布或相关关系。</p>
         </div>
         <button id="chartClose" class="icon-btn" aria-label="关闭">×</button>
       </div>
       <div class="import-body">
         <div class="chart-toolbar">
           <span id="chartMeta" class="profile-meta"></span>
-          <select id="chartMetric" title="数值列 / 散点图 X 轴"></select>
-          <select id="chartMetricY" class="hidden" title="散点图 Y 轴"></select>
-          <button id="chartBar" class="active">柱状图</button>
-          <button id="chartLine">折线图</button>
-          <button id="chartPie">饼图</button>
-          <button id="chartScatter">散点图</button>
+          <select id="chartKind" title="图表类型">
+            <option value="column">柱状图 · 类别对比</option>
+            <option value="bar">条形图 · 排行</option>
+            <option value="line">折线图 · 趋势</option>
+            <option value="area">面积图 · 趋势与量级</option>
+            <option value="pie">饼图 · 占比</option>
+            <option value="donut">环形图 · 占比</option>
+            <option value="scatter">散点图 · 相关关系</option>
+            <option value="funnel">漏斗图 · 转化/阶段</option>
+            <option value="histogram">直方图 · 分布</option>
+            <option value="heatmap">热力图 · 二维分布</option>
+            <option value="boxplot">箱线图 · 离散程度</option>
+            <option value="combo">组合图 · 柱线对比</option>
+          </select>
+          <select id="chartMetric" title="数值列"></select>
+          <select id="chartMetricY" class="hidden" title="第二个数值列"></select>
+          <select id="chartSeries" class="hidden" title="第二个分类列"></select>
           <span id="chartHint" class="chart-hint"></span>
         </div>
         <div id="chartBox" class="chart-box"></div>
@@ -224,6 +235,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261205b"></script>
+  <script type="module" src="./src/main.js?v=20261205d"></script>
 </body>
 </html>

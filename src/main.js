@@ -382,64 +382,74 @@ function chartLabel(row, labelField) {
   return s.replace('T00:00:00', '').slice(0, 28);
 }
 
-function chartSvg(rows, labelField, valueField, xField) {
-  const width = 900;
-  const height = 420;
-  const m = { l: 130, r: 92, t: 18, b: 38 };
-  const plotW = width - m.l - m.r;
-  const plotH = height - m.t - m.b;
-  const items = rows.map(r => ({
+function chartItems(rows, labelField, valueField) {
+  return rows.map(r => ({
     label: chartLabel(r, labelField),
     value: numericValue(r[valueField])
   })).filter(x => x.value !== null);
-  if (!items.length) return '<div class="chart-empty">没有可绘制的数值。</div>';
-  if (chartType === 'pie') return pieSvg(items);
-  if (chartType === 'scatter') return scatterSvg(rows, labelField, xField, valueField);
+}
 
-  const max = Math.max(...items.map(x => Math.abs(x.value)), 1);
+function columnSvg(items) {
+  const width = 900, height = 420;
+  const m = { l: 52, r: 22, t: 28, b: 58 };
+  const plotW = width - m.l - m.r, plotH = height - m.t - m.b;
+  const shown = items.slice(0, 20);
+  const max = Math.max(...shown.map(x => Math.abs(x.value)), 1);
+  const step = plotW / Math.max(shown.length, 1);
+  const barW = Math.min(48, step * .62);
   const esc = escapeHtml;
-
-  if (chartType === 'bar') {
-    const shown = items.slice(0, 12);
-    const rowH = plotH / Math.max(shown.length, 1);
-    const barH = Math.min(28, rowH * 0.62);
-    let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
-    svg += `<line x1="${m.l}" y1="${m.t}" x2="${m.l}" y2="${m.t + plotH}" stroke="#d1d5db"/>`;
-    shown.forEach((item, i) => {
-      const y = m.t + i * rowH + (rowH - barH) / 2;
-      const w = Math.max(2, (Math.abs(item.value) / max) * plotW);
-      svg += `<text x="${m.l - 9}" y="${y + barH * .7}" text-anchor="end" font-size="12" fill="#4b5563">${esc(item.label)}</text>`;
-      svg += `<rect x="${m.l}" y="${y}" width="${w}" height="${barH}" rx="3" fill="#2563eb" opacity="${Math.max(.55, 1 - i * .04)}"/>`;
-      svg += `<text x="${m.l + w + 7}" y="${y + barH * .72}" font-size="12" fill="#374151">${esc(item.value.toLocaleString('zh-CN'))}</text>`;
-    });
-    svg += '</svg>';
-    return svg;
+  let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
+  for (let i = 0; i <= 4; i++) {
+    const yy = m.t + plotH * i / 4;
+    svg += `<line x1="${m.l}" y1="${yy}" x2="${m.l + plotW}" y2="${yy}" stroke="#eef2f7"/>`;
   }
+  const labelEvery = Math.max(1, Math.ceil(shown.length / 9));
+  shown.forEach((item, i) => {
+    const h = Math.max(2, Math.abs(item.value) / max * plotH);
+    const x = m.l + step * i + (step - barW) / 2;
+    const y = m.t + plotH - h;
+    svg += `<rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="3" fill="#2563eb" opacity="${Math.max(.55, 1 - i * .03)}"/>`;
+    svg += `<text x="${x + barW / 2}" y="${y - 6}" text-anchor="middle" font-size="10.5" fill="#374151">${esc(fmtChartNumber(item.value))}</text>`;
+    if (i % labelEvery === 0 || i === shown.length - 1) {
+      svg += `<text x="${x + barW / 2}" y="${height - 26}" text-anchor="middle" font-size="10.5" fill="#6b7280">${esc(item.label.slice(0, 9))}</text>`;
+    }
+  });
+  svg += `<line x1="${m.l}" y1="${m.t + plotH}" x2="${m.l + plotW}" y2="${m.t + plotH}" stroke="#cbd5e1"/>`;
+  svg += '</svg>';
+  return svg;
+}
 
+function areaSvg(items) {
+  const width = 900, height = 420;
+  const m = { l: 72, r: 28, t: 24, b: 48 };
+  const plotW = width - m.l - m.r, plotH = height - m.t - m.b;
   const shown = items.slice(0, 60);
-  const pointStep = shown.length > 1 ? plotW / (shown.length - 1) : 0;
-  const y = v => m.t + plotH - (Math.max(v, 0) / max) * plotH;
+  const max = Math.max(...shown.map(x => Math.abs(x.value)), 1);
+  const step = shown.length > 1 ? plotW / (shown.length - 1) : 0;
+  const y = v => m.t + plotH - Math.max(v, 0) / max * plotH;
+  const pts = shown.map((it, i) => ({ x: m.l + i * step, y: y(it.value), ...it }));
+  const esc = escapeHtml;
   let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
   for (let i = 0; i <= 4; i++) {
     const yy = m.t + plotH * i / 4;
     const val = max * (1 - i / 4);
     svg += `<line x1="${m.l}" y1="${yy}" x2="${m.l + plotW}" y2="${yy}" stroke="#eef2f7"/>`;
-    svg += `<text x="${m.l - 9}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#9ca3af">${esc(val.toLocaleString('zh-CN', { maximumFractionDigits: 0 }))}</text>`;
+    svg += `<text x="${m.l - 8}" y="${yy + 4}" text-anchor="end" font-size="10.5" fill="#9ca3af">${esc(fmtChartNumber(val))}</text>`;
   }
-  const points = shown.map((it, i) => ({ x: m.l + i * pointStep, y: y(it.value), ...it }));
-  svg += `<polyline points="${points.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#2563eb" stroke-width="2.5"/>`;
-  points.forEach(p => { svg += `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#2563eb"><title>${esc(p.label)}: ${esc(p.value.toLocaleString('zh-CN'))}</title></circle>`; });
-  const step = Math.max(1, Math.ceil(shown.length / 8));
-  points.forEach((p, i) => {
-    if (i % step === 0 || i === points.length - 1) {
-      svg += `<text x="${p.x}" y="${height - 14}" text-anchor="middle" font-size="10.5" fill="#6b7280">${esc(p.label)}</text>`;
+  const base = m.t + plotH;
+  svg += `<path d="M ${pts[0]?.x || m.l} ${base} ${pts.map(p => `L ${p.x} ${p.y}`).join(' ')} L ${pts[pts.length - 1]?.x || m.l} ${base} Z" fill="#2563eb" opacity=".14"/>`;
+  svg += `<polyline points="${pts.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#2563eb" stroke-width="2.5"/>`;
+  const labelEvery = Math.max(1, Math.ceil(shown.length / 8));
+  pts.forEach((p, i) => {
+    if (i % labelEvery === 0 || i === pts.length - 1) {
+      svg += `<text x="${p.x}" y="${height - 16}" text-anchor="middle" font-size="10.5" fill="#6b7280">${esc(p.label)}</text>`;
     }
   });
   svg += '</svg>';
   return svg;
 }
 
-function pieSvg(items) {
+function pieSvg(items, donut) {
   const colors = ['#2563eb', '#0f766e', '#d97706', '#7c3aed', '#db2777', '#059669', '#dc2626', '#64748b', '#94a3b8'];
   const positive = items.filter(x => x.value > 0).sort((a, b) => b.value - a.value);
   if (!positive.length) return '<div class="chart-empty">没有可展示的正数占比数据。</div>';
@@ -464,19 +474,214 @@ function pieSvg(items) {
     }
     angle = end;
   });
-  const startY = 86;
-  const rowH = 34;
+  if (donut) {
+    svg += `<circle cx="${cx}" cy="${cy}" r="${r * .56}" fill="#fff"/>`;
+    svg += `<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="12" fill="#64748b">合计</text>`;
+    svg += `<text x="${cx}" y="${cy + 17}" text-anchor="middle" font-size="16" font-weight="600" fill="#111827">${esc(fmtChartNumber(total))}</text>`;
+  }
+  const startY = 86, rowH = 34;
   shown.forEach((item, i) => {
     const y = startY + i * rowH;
     const pct = (item.value / total * 100).toFixed(1);
     svg += `<rect x="520" y="${y - 11}" width="12" height="12" rx="3" fill="${colors[i % colors.length]}"/>`;
     svg += `<text x="540" y="${y}" font-size="12.5" fill="#374151">${esc(item.label.slice(0, 18))}</text>`;
     svg += `<text x="700" y="${y}" text-anchor="end" font-size="12" fill="#111827">${esc(pct)}%</text>`;
-    svg += `<text x="730" y="${y}" font-size="12" fill="#6b7280">${esc(item.value.toLocaleString('zh-CN', { maximumFractionDigits: 0 }))}</text>`;
+    svg += `<text x="730" y="${y}" font-size="12" fill="#6b7280">${esc(fmtChartNumber(item.value))}</text>`;
   });
   if (positive.length > 8) {
     svg += `<text x="520" y="${startY + shown.length * rowH + 10}" font-size="11" fill="#9ca3af">前 7 类 + 其他</text>`;
   }
+  svg += '</svg>';
+  return svg;
+}
+
+function funnelSvg(items) {
+  const shown = items.slice(0, 8);
+  const max = Math.max(...shown.map(x => Math.abs(x.value)), 1);
+  const width = 900, height = 420, top = 34, bottom = 386, cx = 450, maxW = 300;
+  const step = (bottom - top) / Math.max(shown.length, 1);
+  const colors = ['#2563eb', '#3b82f6', '#60a5fa', '#93c5fd', '#a5b4fc', '#c4b5fd', '#ddd6fe', '#e9d5ff'];
+  const esc = escapeHtml;
+  let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
+  shown.forEach((item, i) => {
+    const next = shown[i + 1] || item;
+    const w1 = Math.max(30, maxW * Math.abs(item.value) / max);
+    const w2 = Math.max(24, maxW * Math.abs(next.value) / max);
+    const y1 = top + i * step + 4, y2 = top + (i + 1) * step - 4;
+    const pts = `${cx - w1 / 2},${y1} ${cx + w1 / 2},${y1} ${cx + w2 / 2},${y2} ${cx - w2 / 2},${y2}`;
+    svg += `<polygon points="${pts}" fill="${colors[i % colors.length]}" opacity=".9"/>`;
+    svg += `<text x="${cx - w1 / 2 - 14}" y="${(y1 + y2) / 2}" text-anchor="end" font-size="12" fill="#4b5563">${esc(item.label.slice(0, 16))}</text>`;
+    svg += `<text x="${cx + w1 / 2 + 14}" y="${(y1 + y2) / 2}" font-size="12" fill="#374151">${esc(fmtChartNumber(item.value))}</text>`;
+  });
+  svg += '</svg>';
+  return svg;
+}
+
+function histogramSvg(rows, valueField) {
+  const values = rows.map(r => numericValue(r[valueField])).filter(v => v !== null);
+  if (!values.length) return '<div class="chart-empty">没有可用于分布的数值。</div>';
+  const width = 900, height = 420;
+  const m = { l: 58, r: 24, t: 28, b: 52 };
+  const plotW = width - m.l - m.r, plotH = height - m.t - m.b;
+  let min = Math.min(...values), max = Math.max(...values);
+  if (min === max) { min -= 1; max += 1; }
+  const bins = 10, binW = (max - min) / bins;
+  const counts = Array(bins).fill(0);
+  values.forEach(v => {
+    const i = Math.min(bins - 1, Math.floor((v - min) / binW));
+    counts[i] += 1;
+  });
+  const maxCount = Math.max(...counts, 1);
+  const step = plotW / bins;
+  const esc = escapeHtml;
+  let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
+  for (let i = 0; i <= 4; i++) {
+    const yy = m.t + plotH * i / 4;
+    const val = maxCount * (1 - i / 4);
+    svg += `<line x1="${m.l}" y1="${yy}" x2="${m.l + plotW}" y2="${yy}" stroke="#eef2f7"/>`;
+    svg += `<text x="${m.l - 8}" y="${yy + 4}" text-anchor="end" font-size="10.5" fill="#9ca3af">${Math.round(val)}</text>`;
+  }
+  counts.forEach((count, i) => {
+    const h = count / maxCount * plotH;
+    const x = m.l + i * step + 3;
+    svg += `<rect x="${x}" y="${m.t + plotH - h}" width="${Math.max(2, step - 6)}" height="${h}" rx="2" fill="#2563eb" opacity=".82"/>`;
+    if (i % 2 === 0) {
+      const label = fmtChartNumber(min + binW * i);
+      svg += `<text x="${x + (step - 6) / 2}" y="${height - 22}" text-anchor="middle" font-size="10" fill="#6b7280">${esc(label)}</text>`;
+    }
+  });
+  svg += `<text x="${m.l}" y="${height - 5}" font-size="10.5" fill="#64748b">${esc(valueField)}</text>`;
+  svg += '</svg>';
+  return svg;
+}
+
+function heatmapSvg(rows, xField, yField, valueField) {
+  const xs = [...new Set(rows.map(r => String(r[xField] ?? '')).filter(Boolean))].slice(0, 12);
+  const ys = [...new Set(rows.map(r => String(r[yField] ?? '')).filter(Boolean))].slice(0, 10);
+  if (xs.length < 2 || ys.length < 2) return '<div class="chart-empty">热力图需要两个分类字段。</div>';
+  const cells = new Map();
+  rows.forEach(r => {
+    const x = String(r[xField] ?? ''), y = String(r[yField] ?? '');
+    const v = numericValue(r[valueField]);
+    if (v === null) return;
+    const key = x + '\u0001' + y;
+    cells.set(key, (cells.get(key) || 0) + v);
+  });
+  const values = [...cells.values()];
+  const max = Math.max(...values.map(Math.abs), 1);
+  const width = 900, height = 420;
+  const m = { l: 110, r: 28, t: 28, b: 76 };
+  const plotW = width - m.l - m.r, plotH = height - m.t - m.b;
+  const cellW = plotW / xs.length, cellH = plotH / ys.length;
+  const esc = escapeHtml;
+  let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
+  xs.forEach((x, i) => {
+    svg += `<text x="${m.l + i * cellW + cellW / 2}" y="${height - 40}" text-anchor="middle" font-size="10" fill="#64748b">${esc(x.slice(0, 8))}</text>`;
+  });
+  ys.forEach((y, j) => {
+    svg += `<text x="${m.l - 8}" y="${m.t + j * cellH + cellH / 2 + 4}" text-anchor="end" font-size="10.5" fill="#64748b">${esc(y.slice(0, 12))}</text>`;
+    xs.forEach((x, i) => {
+      const v = cells.get(x + '\u0001' + y) || 0;
+      const op = v === 0 ? .05 : .12 + .78 * Math.min(1, Math.abs(v) / max);
+      svg += `<rect x="${m.l + i * cellW + 1}" y="${m.t + j * cellH + 1}" width="${cellW - 2}" height="${cellH - 2}" rx="3" fill="#2563eb" opacity="${op.toFixed(3)}"><title>${esc(x)} · ${esc(y)}: ${esc(fmtChartNumber(v))}</title></rect>`;
+      if (cellW > 46 && cellH > 24) {
+        svg += `<text x="${m.l + i * cellW + cellW / 2}" y="${m.t + j * cellH + cellH / 2 + 4}" text-anchor="middle" font-size="9.5" fill="${op > .5 ? '#fff' : '#1e3a8a'}">${esc(fmtChartNumber(v))}</text>`;
+      }
+    });
+  });
+  svg += `<text x="${m.l + plotW / 2}" y="${height - 10}" text-anchor="middle" font-size="10.5" fill="#64748b">${esc(xField)}</text>`;
+  svg += `<text x="${m.l}" y="14" font-size="10.5" fill="#64748b">${esc(yField)}</text>`;
+  svg += '</svg>';
+  return svg;
+}
+
+function quantile(sorted, q) {
+  if (!sorted.length) return 0;
+  const pos = (sorted.length - 1) * q;
+  const base = Math.floor(pos), rest = pos - base;
+  return sorted[base + 1] !== undefined ? sorted[base] + rest * (sorted[base + 1] - sorted[base]) : sorted[base];
+}
+
+function boxplotSvg(rows, labelField, valueField) {
+  const groups = new Map();
+  rows.forEach(r => {
+    const key = String(r[labelField] ?? '');
+    const v = numericValue(r[valueField]);
+    if (!key || v === null) return;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(v);
+  });
+  const shown = [...groups.entries()].slice(0, 12);
+  if (!shown.length) return '<div class="chart-empty">没有可用于箱线图的分组数值。</div>';
+  const all = shown.flatMap(([, vals]) => vals);
+  let min = Math.min(...all), max = Math.max(...all);
+  if (min === max) { min -= 1; max += 1; }
+  const width = 900, height = 420;
+  const m = { l: 62, r: 24, t: 26, b: 56 };
+  const plotW = width - m.l - m.r, plotH = height - m.t - m.b;
+  const y = v => m.t + plotH - (v - min) / (max - min) * plotH;
+  const step = plotW / Math.max(shown.length, 1);
+  const boxW = Math.min(42, step * .48);
+  const esc = escapeHtml;
+  let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
+  for (let i = 0; i <= 4; i++) {
+    const yy = m.t + plotH * i / 4;
+    svg += `<line x1="${m.l}" y1="${yy}" x2="${m.l + plotW}" y2="${yy}" stroke="#eef2f7"/>`;
+    svg += `<text x="${m.l - 8}" y="${yy + 4}" text-anchor="end" font-size="10.5" fill="#9ca3af">${esc(fmtChartNumber(max - (max - min) * i / 4))}</text>`;
+  }
+  shown.forEach(([label, vals], i) => {
+    const sorted = [...vals].sort((a, b) => a - b);
+    const q1 = quantile(sorted, .25), med = quantile(sorted, .5), q3 = quantile(sorted, .75);
+    const lo = sorted[0], hi = sorted[sorted.length - 1];
+    const cx = m.l + step * i + step / 2;
+    svg += `<line x1="${cx}" y1="${y(lo)}" x2="${cx}" y2="${y(hi)}" stroke="#64748b"/>`;
+    svg += `<line x1="${cx - boxW * .3}" y1="${y(lo)}" x2="${cx + boxW * .3}" y2="${y(lo)}" stroke="#64748b"/>`;
+    svg += `<line x1="${cx - boxW * .3}" y1="${y(hi)}" x2="${cx + boxW * .3}" y2="${y(hi)}" stroke="#64748b"/>`;
+    svg += `<rect x="${cx - boxW / 2}" y="${y(q3)}" width="${boxW}" height="${Math.max(2, y(q1) - y(q3))}" fill="#dbeafe" stroke="#2563eb" rx="2"/>`;
+    svg += `<line x1="${cx - boxW / 2}" y1="${y(med)}" x2="${cx + boxW / 2}" y2="${y(med)}" stroke="#1d4ed8" stroke-width="2"/>`;
+    svg += `<text x="${cx}" y="${height - 24}" text-anchor="middle" font-size="10.5" fill="#6b7280">${esc(label.slice(0, 9))}</text>`;
+  });
+  svg += '</svg>';
+  return svg;
+}
+
+function comboSvg(rows, labelField, barField, lineField) {
+  const items = rows.map(r => ({
+    label: chartLabel(r, labelField),
+    a: numericValue(r[barField]),
+    b: numericValue(r[lineField])
+  })).filter(x => x.a !== null && x.b !== null).slice(0, 20);
+  if (!items.length) return '<div class="chart-empty">组合图需要两个数值字段。</div>';
+  const width = 900, height = 420;
+  const m = { l: 62, r: 62, t: 42, b: 58 };
+  const plotW = width - m.l - m.r, plotH = height - m.t - m.b;
+  const maxA = Math.max(...items.map(x => Math.abs(x.a)), 1);
+  const maxB = Math.max(...items.map(x => Math.abs(x.b)), 1);
+  const step = plotW / Math.max(items.length, 1);
+  const barW = Math.min(34, step * .52);
+  const yA = v => m.t + plotH - Math.abs(v) / maxA * plotH;
+  const yB = v => m.t + plotH - Math.abs(v) / maxB * plotH;
+  const esc = escapeHtml;
+  let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
+  for (let i = 0; i <= 4; i++) {
+    const yy = m.t + plotH * i / 4;
+    svg += `<line x1="${m.l}" y1="${yy}" x2="${m.l + plotW}" y2="${yy}" stroke="#eef2f7"/>`;
+    svg += `<text x="${m.l - 8}" y="${yy + 4}" text-anchor="end" font-size="10" fill="#9ca3af">${esc(fmtChartNumber(maxA * (1 - i / 4)))}</text>`;
+    svg += `<text x="${m.l + plotW + 8}" y="${yy + 4}" font-size="10" fill="#9ca3af">${esc(fmtChartNumber(maxB * (1 - i / 4)))}</text>`;
+  }
+  items.forEach((it, i) => {
+    const x = m.l + step * i + (step - barW) / 2;
+    const h = Math.abs(it.a) / maxA * plotH;
+    svg += `<rect x="${x}" y="${m.t + plotH - h}" width="${barW}" height="${Math.max(2, h)}" rx="2" fill="#2563eb" opacity=".8"/>`;
+    if (i % Math.max(1, Math.ceil(items.length / 9)) === 0 || i === items.length - 1) {
+      svg += `<text x="${x + barW / 2}" y="${height - 24}" text-anchor="middle" font-size="10" fill="#6b7280">${esc(it.label.slice(0, 9))}</text>`;
+    }
+  });
+  const pts = items.map((it, i) => ({ x: m.l + step * i + step / 2, y: yB(it.b), ...it }));
+  svg += `<polyline points="${pts.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#d97706" stroke-width="2.5"/>`;
+  pts.forEach(p => { svg += `<circle cx="${p.x}" cy="${p.y}" r="3.2" fill="#d97706"><title>${esc(p.label)} · ${esc(barField)}=${esc(fmtChartNumber(p.a))} · ${esc(lineField)}=${esc(fmtChartNumber(p.b))}</title></circle>`; });
+  svg += `<rect x="${m.l}" y="14" width="10" height="10" rx="2" fill="#2563eb"/><text x="${m.l + 15}" y="23" font-size="10.5" fill="#64748b">${esc(barField)}</text>`;
+  svg += `<rect x="${m.l + 150}" y="14" width="10" height="10" rx="2" fill="#d97706"/><text x="${m.l + 165}" y="23" font-size="10.5" fill="#64748b">${esc(lineField)}</text>`;
   svg += '</svg>';
   return svg;
 }
@@ -523,6 +728,68 @@ function scatterSvg(rows, labelField, xField, yField) {
   return svg;
 }
 
+function chartSvg(rows, labelField, valueField, xField, seriesField, secondaryField) {
+  const items = chartItems(rows, labelField, valueField);
+  if (chartType === 'histogram') return histogramSvg(rows, valueField);
+  if (chartType === 'heatmap') return heatmapSvg(rows, labelField, seriesField, valueField);
+  if (chartType === 'boxplot') return boxplotSvg(rows, labelField, valueField);
+  if (chartType === 'scatter') return scatterSvg(rows, labelField, xField, secondaryField || valueField);
+  if (chartType === 'combo') return comboSvg(rows, labelField, valueField, secondaryField);
+  if (!items.length) return '<div class="chart-empty">没有可绘制的数值。</div>';
+  if (chartType === 'pie' || chartType === 'donut') return pieSvg(items, chartType === 'donut');
+  if (chartType === 'funnel') return funnelSvg(items);
+  if (chartType === 'column') return columnSvg(items);
+  if (chartType === 'area') return areaSvg(items);
+
+  const width = 900, height = 420;
+  const m = { l: 130, r: 92, t: 18, b: 38 };
+  const plotW = width - m.l - m.r, plotH = height - m.t - m.b;
+  const max = Math.max(...items.map(x => Math.abs(x.value)), 1);
+  const esc = escapeHtml;
+  if (chartType === 'bar') {
+    const shown = items.slice(0, 12);
+    const rowH = plotH / Math.max(shown.length, 1);
+    const barH = Math.min(28, rowH * .62);
+    let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
+    svg += `<line x1="${m.l}" y1="${m.t}" x2="${m.l}" y2="${m.t + plotH}" stroke="#d1d5db"/>`;
+    shown.forEach((item, i) => {
+      const y = m.t + i * rowH + (rowH - barH) / 2;
+      const w = Math.max(2, Math.abs(item.value) / max * plotW);
+      svg += `<text x="${m.l - 9}" y="${y + barH * .7}" text-anchor="end" font-size="12" fill="#4b5563">${esc(item.label)}</text>`;
+      svg += `<rect x="${m.l}" y="${y}" width="${w}" height="${barH}" rx="3" fill="#2563eb" opacity="${Math.max(.55, 1 - i * .04)}"/>`;
+      svg += `<text x="${m.l + w + 7}" y="${y + barH * .72}" font-size="12" fill="#374151">${esc(fmtChartNumber(item.value))}</text>`;
+    });
+    svg += '</svg>';
+    return svg;
+  }
+  const shown = items.slice(0, 60);
+  const pointStep = shown.length > 1 ? plotW / (shown.length - 1) : 0;
+  const y = v => m.t + plotH - Math.max(v, 0) / max * plotH;
+  let svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
+  for (let i = 0; i <= 4; i++) {
+    const yy = m.t + plotH * i / 4;
+    const val = max * (1 - i / 4);
+    svg += `<line x1="${m.l}" y1="${yy}" x2="${m.l + plotW}" y2="${yy}" stroke="#eef2f7"/>`;
+    svg += `<text x="${m.l - 9}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#9ca3af">${esc(fmtChartNumber(val))}</text>`;
+  }
+  const points = shown.map((it, i) => ({ x: m.l + i * pointStep, y: y(it.value), ...it }));
+  svg += `<polyline points="${points.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#2563eb" stroke-width="2.5"/>`;
+  points.forEach(p => { svg += `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#2563eb"><title>${esc(p.label)}: ${esc(fmtChartNumber(p.value))}</title></circle>`; });
+  const step = Math.max(1, Math.ceil(shown.length / 8));
+  points.forEach((p, i) => {
+    if (i % step === 0 || i === points.length - 1) {
+      svg += `<text x="${p.x}" y="${height - 14}" text-anchor="middle" font-size="10.5" fill="#6b7280">${esc(p.label)}</text>`;
+    }
+  });
+  svg += '</svg>';
+  return svg;
+}
+
+function fmtChartNumber(v) {
+  if (!Number.isFinite(v)) return '-';
+  return v.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+}
+
 function chartCapabilities() {
   const { numeric, labels } = chartFields();
   const values = numeric.length
@@ -530,53 +797,79 @@ function chartCapabilities() {
     : [];
   const hasPie = !!numeric.length && !!labels.length && values.length === lastRows.length
     && values.every(v => v >= 0) && values.some(v => v > 0);
-  const hasScatter = numeric.length >= 2 && lastRows.length >= 3;
-  return { numeric, labels, hasPie, hasScatter };
+  const hasTwoNumeric = numeric.length >= 2;
+  const hasTwoLabels = labels.length >= 2;
+  const allowed = {
+    column: !!numeric.length && !!labels.length,
+    bar: !!numeric.length && !!labels.length,
+    line: !!numeric.length && !!labels.length,
+    area: !!numeric.length && !!labels.length,
+    pie: hasPie,
+    donut: hasPie,
+    scatter: hasTwoNumeric && lastRows.length >= 3,
+    funnel: !!numeric.length && !!labels.length && lastRows.length >= 2,
+    histogram: !!numeric.length,
+    heatmap: hasTwoLabels && !!numeric.length,
+    boxplot: !!numeric.length && !!labels.length,
+    combo: hasTwoNumeric && !!labels.length
+  };
+  return { numeric, labels, hasPie, hasTwoNumeric, hasTwoLabels, allowed };
 }
 
 function recommendChart(caps) {
-  const { numeric, labels, hasPie, hasScatter } = caps;
+  const { labels, hasPie, hasTwoNumeric } = caps;
   const labelValues = labels.length ? lastRows.slice(0, 8).map(r => String(r[labels[0]] ?? '')) : [];
   const looksTime = labelValues.some(v => /^\d{4}[-/]\d{1,2}/.test(v)) || (labels[0] && /月|日期|date|month/i.test(labels[0]));
   if (looksTime) return { type: 'line', reason: '时间序列看趋势' };
   if (hasPie && /占比|比例|份额|构成|分布/.test(lastQuestion || '')) return { type: 'pie', reason: '看各部分占比' };
-  if (hasScatter) return { type: 'scatter', reason: '看两个数值的关系' };
+  if (caps.hasTwoLabels && caps.allowed.heatmap && /各|按|交叉|分布/.test(lastQuestion || '')) return { type: 'heatmap', reason: '看二维交叉分布' };
+  if (hasTwoNumeric) return { type: 'scatter', reason: '看两个数值的关系' };
   return { type: 'bar', reason: '对比不同类别的数值' };
 }
 
 function updateChartControls() {
   const caps = chartCapabilities();
-  const active = { bar: 'chartBar', line: 'chartLine', pie: 'chartPie', scatter: 'chartScatter' };
-  Object.entries(active).forEach(([type, id]) => {
-    const btn = $(id);
-    btn.classList.toggle('active', chartType === type);
-  });
-  $('chartPie').disabled = !caps.hasPie;
-  $('chartScatter').disabled = !caps.hasScatter;
-  $('chartMetricY').classList.toggle('hidden', chartType !== 'scatter');
+  [...$('chartKind').options].forEach(o => { o.disabled = !caps.allowed[o.value]; });
+  if (!caps.allowed[chartType]) chartType = 'bar';
+  $('chartKind').value = chartType;
+  $('chartMetricY').classList.toggle('hidden', chartType !== 'scatter' && chartType !== 'combo');
+  $('chartSeries').classList.toggle('hidden', chartType !== 'heatmap');
   $('chartMetric').title = chartType === 'scatter' ? '散点图 X 轴' : '数值列';
-  $('chartMetricY').title = '散点图 Y 轴';
+  $('chartMetricY').title = '第二个数值列';
+  $('chartSeries').title = '第二个分类列';
 }
 
 function renderChart() {
   const { numeric, labels } = chartFields();
   const primary = $('chartMetric').value;
   const secondary = $('chartMetricY').value;
+  const seriesField = $('chartSeries').value;
   const labelField = labels[0] || resultFields()[0];
+  const needsLabel = !['histogram', 'scatter'].includes(chartType) || (chartType === 'scatter' && labels.length);
   const valueField = chartType === 'scatter' ? (secondary || numeric[1] || primary) : primary;
   const xField = chartType === 'scatter' ? primary : null;
-  if (!lastRows.length || !valueField || !labelField || (chartType === 'scatter' && !xField)) {
-    $('chartBox').innerHTML = '<div class="chart-empty">当前结果没有合适的分类列和数值列。</div>';
+  const secondaryField = chartType === 'scatter' ? valueField : secondary;
+  if (!lastRows.length || !valueField || (needsLabel && !labelField) || (chartType === 'heatmap' && !seriesField)) {
+    $('chartBox').innerHTML = '<div class="chart-empty">当前结果没有适合这张图的分类列和数值列。</div>';
     $('chartMeta').textContent = '';
     return;
   }
-  const rows = chartType === 'bar' || chartType === 'pie'
+  const sortable = ['bar', 'pie', 'donut'].includes(chartType);
+  const rows = sortable
     ? [...lastRows].sort((a, b) => (numericValue(b[valueField]) || 0) - (numericValue(a[valueField]) || 0))
     : lastRows;
-  $('chartMeta').textContent = chartType === 'scatter'
-    ? `${xField} × ${valueField} · ${rows.length} 点`
-    : `${labelField} · ${valueField} · ${rows.length} 行`;
-  $('chartBox').innerHTML = chartSvg(rows, labelField, valueField, xField);
+  if (chartType === 'heatmap') {
+    $('chartMeta').textContent = `${labelField} × ${seriesField} · ${valueField} · ${rows.length} 行`;
+  } else if (chartType === 'scatter') {
+    $('chartMeta').textContent = `${xField} × ${valueField} · ${rows.length} 点`;
+  } else if (chartType === 'combo') {
+    $('chartMeta').textContent = `${labelField} · ${valueField} + ${secondary} · ${rows.length} 行`;
+  } else if (chartType === 'histogram') {
+    $('chartMeta').textContent = `${valueField} · ${rows.length} 个值`;
+  } else {
+    $('chartMeta').textContent = `${labelField} · ${valueField} · ${rows.length} 行`;
+  }
+  $('chartBox').innerHTML = chartSvg(rows, labelField, valueField, xField, seriesField, secondaryField);
 }
 
 function openChart() {
@@ -589,10 +882,12 @@ function openChart() {
   const opts = caps.numeric.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
   $('chartMetric').innerHTML = opts;
   $('chartMetricY').innerHTML = opts;
+  $('chartSeries').innerHTML = caps.labels.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
   $('chartMetric').value = caps.numeric[0];
   $('chartMetricY').value = caps.numeric[1] || caps.numeric[0];
+  $('chartSeries').value = caps.labels[1] || caps.labels[0] || '';
   const rec = recommendChart(caps);
-  chartType = rec.type;
+  chartType = caps.allowed[rec.type] ? rec.type : 'bar';
   $('chartHint').textContent = `推荐：${rec.reason}`;
   updateChartControls();
   $('chartModal').classList.remove('hidden');
@@ -600,12 +895,10 @@ function openChart() {
 }
 
 $('showChart').onclick = openChart;
+$('chartKind').onchange = () => { chartType = $('chartKind').value; updateChartControls(); renderChart(); };
 $('chartMetric').onchange = renderChart;
 $('chartMetricY').onchange = renderChart;
-$('chartBar').onclick = () => { chartType = 'bar'; updateChartControls(); renderChart(); };
-$('chartLine').onclick = () => { chartType = 'line'; updateChartControls(); renderChart(); };
-$('chartPie').onclick = () => { if (!$('chartPie').disabled) { chartType = 'pie'; updateChartControls(); renderChart(); } };
-$('chartScatter').onclick = () => { if (!$('chartScatter').disabled) { chartType = 'scatter'; updateChartControls(); renderChart(); } };
+$('chartSeries').onchange = renderChart;
 $('chartClose').onclick = () => $('chartModal').classList.add('hidden');
 $('chartModal').onclick = (e) => { if (e.target === $('chartModal')) $('chartModal').classList.add('hidden'); };
 
