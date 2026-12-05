@@ -118,6 +118,20 @@ td.empty{color:#9ca3af;font-style:italic}
 #importColumns{font-size:13px}#importColumns th,#importColumns td{padding:7px 10px}
 #importColumns select{padding:5px 8px;font-size:12px;border-radius:6px}
 #importColumns .sample{color:#6b7280;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.clean-panel{margin-top:14px;padding:12px;border:1px solid #dbeafe;border-radius:10px;background:#f8fbff}
+.clean-options{display:flex;flex-wrap:wrap;gap:8px 16px;margin:9px 0}
+.clean-option{display:flex;align-items:center;gap:5px;font-size:12px;color:#374151;cursor:pointer}
+.clean-option input{accent-color:#2563eb}
+.clean-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.clean-actions button{padding:5px 10px;font-size:12px}
+.clean-actions select{max-width:220px;padding:5px 8px;font-size:12px}
+.clean-preview{margin-top:10px}
+.clean-summary{font-size:12px;color:#475569;margin-bottom:8px}
+.clean-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.clean-compare h4{font-size:11.5px;color:#64748b;margin:0 0 5px;font-weight:600}
+.clean-table-wrap{max-height:190px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;background:#fff}
+.clean-table-wrap table{min-width:max-content;font-size:11px}
+.clean-table-wrap th,.clean-table-wrap td{padding:4px 7px;white-space:nowrap}
 .import-suggest{margin-top:10px;font-size:12px;color:#6b7280;line-height:1.7}
 .import-suggest b{color:#374151}
 #importWarnings .msg{margin:8px 0 0}

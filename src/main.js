@@ -1301,6 +1301,9 @@ function clearImportResult() {
   $('importRelationsWrap').classList.add('hidden');
   $('importQuality').classList.add('hidden');
   $('importQuality').innerHTML = '';
+  $('cleanPanel').classList.add('hidden');
+  $('cleanPreview').classList.add('hidden');
+  $('cleanPreview').innerHTML = '';
   $('importSuggest').textContent = '';
   $('importWarnings').innerHTML = '';
   $('importColumns').querySelector('tbody').innerHTML = '';
@@ -1347,6 +1350,86 @@ function closeImport() {
   resetImportState();
   $('importModal').classList.add('hidden');
   removeImportTemp(importId);
+}
+
+function cleaningOptions() {
+  return {
+    trim_text: $('cleanTrim').checked,
+    empty_to_null: $('cleanEmpty').checked,
+    normalize_numbers: $('cleanNumbers').checked,
+    normalize_dates: $('cleanDates').checked,
+    dedupe: $('cleanDedupe').checked
+  };
+}
+
+function setupCleanPanel(data) {
+  const panel = $('cleanPanel');
+  panel.classList.remove('hidden');
+  $('cleanPreview').classList.add('hidden');
+  $('cleanPreview').innerHTML = '';
+  const tables = data.kind === 'multi' ? (data.tables || []) : [];
+  const sel = $('cleanTable');
+  sel.innerHTML = tables.map(t => `<option value="${escapeHtml(t.table_name)}">${escapeHtml(t.table_name)}</option>`).join('');
+  sel.classList.toggle('hidden', tables.length < 2);
+  const source = tables[0]?.source_file || data.source_file || '';
+  const isCsv = /\.(csv|tsv|txt)$/i.test(source);
+  $('cleanMeta').textContent = isCsv
+    ? '默认只做安全格式清洗，不改业务含义；先预览再确认'
+    : 'Excel 文件也可应用规则；预览当前仅支持 CSV / TSV';
+}
+
+function cleanTableNode(title, columns, rows) {
+  const box = document.createElement('div');
+  const h = document.createElement('h4');
+  h.textContent = title;
+  const wrap = document.createElement('div');
+  wrap.className = 'clean-table-wrap';
+  const table = document.createElement('table');
+  const thead = document.createElement('thead');
+  const htr = document.createElement('tr');
+  columns.forEach(c => {
+    const th = document.createElement('th');
+    th.textContent = c;
+    htr.appendChild(th);
+  });
+  thead.appendChild(htr);
+  const tbody = document.createElement('tbody');
+  rows.forEach(row => {
+    const tr = document.createElement('tr');
+    row.forEach(v => {
+      const td = document.createElement('td');
+      td.textContent = v === null || v === undefined ? 'NULL' : String(v);
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  table.append(thead, tbody);
+  wrap.appendChild(table);
+  box.append(h, wrap);
+  return box;
+}
+
+function renderCleanPreview(p) {
+  const box = $('cleanPreview');
+  box.innerHTML = '';
+  box.classList.remove('hidden');
+  const summary = document.createElement('div');
+  summary.className = 'clean-summary';
+  const dedupeOn = p.options?.dedupe;
+  let summaryText = `原始 ${p.raw_rows.toLocaleString('zh-CN')} 行 → 清洗后 ${p.clean_rows.toLocaleString('zh-CN')} 行`;
+  if (dedupeOn) {
+    summaryText += `；去重后 ${p.deduped_rows.toLocaleString('zh-CN')} 行（去除 ${p.removed_by_dedupe.toLocaleString('zh-CN')} 行）`;
+  } else if (p.removed_by_dedupe > 0) {
+    summaryText += `；勾选去重可再减少 ${p.removed_by_dedupe.toLocaleString('zh-CN')} 行`;
+  }
+  summary.textContent = summaryText;
+  const compare = document.createElement('div');
+  compare.className = 'clean-compare';
+  compare.append(
+    cleanTableNode('清洗前（前 5 行）', p.before_columns, p.before),
+    cleanTableNode('清洗后（前 5 行）', p.after_columns, p.after)
+  );
+  box.append(summary, compare);
 }
 
 function renderImport(data) {
@@ -1424,6 +1507,7 @@ function renderImport(data) {
 
   renderSuggestions(data);
   renderImportQuality(data);
+  setupCleanPanel(data);
 }
 
 function fmtPct(v) {
@@ -1547,6 +1631,34 @@ $('draftBtn').onclick = async () => {
   }
 };
 
+$('cleanPreviewBtn').onclick = async () => {
+  if (!importState) return;
+  const btn = $('cleanPreviewBtn');
+  const tableName = $('cleanTable').value || (importState.kind === 'multi'
+    ? (importState.tables?.[0]?.table_name || '')
+    : (importState.table_name || ''));
+  btn.disabled = true;
+  btn.textContent = '预览中…';
+  try {
+    const data = await request('/api/import/clean-preview', {
+      method: 'POST',
+      body: JSON.stringify({
+        import_id: importState.import_id,
+        table_name: tableName,
+        options: cleaningOptions()
+      })
+    });
+    if (data.status !== 'ok') throw new Error(data.error || '预览失败');
+    renderCleanPreview(data.preview);
+  } catch (e) {
+    $('cleanPreview').classList.remove('hidden');
+    $('cleanPreview').innerHTML = `<div class="msg err">${escapeHtml(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '预览清洗结果';
+  }
+};
+
 $('confirmBtn').onclick = async () => {
   if (!importState) return;
   const multi = importState.kind === 'multi';
@@ -1578,7 +1690,8 @@ $('confirmBtn').onclick = async () => {
         relationships,
         metrics: draft.metrics || [],
         rules: draft.rules || [],
-        examples: draft.examples || []
+        examples: draft.examples || [],
+        cleaning: cleaningOptions()
       })
     });
     if (data.status !== 'ok') throw new Error(data.error || '导入失败');

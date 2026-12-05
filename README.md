@@ -70,6 +70,7 @@ flowchart LR
 
 - **全栈链路**：浏览器 → FastAPI `/api/ask` → DuckDB → 结果返回
 - **数据源管理**：ZIP/CSV/Excel 导入、类型推断、关系编辑、profile 切换/删除/重新导入
+- **数据标准化**：导入时可选择去空格、空字符串转 NULL、数字清洗、日期统一与去重，并预览前后样例
 - **Schema 驱动**：换表只改 `schema.yaml`，不改 Python 代码
 - **RAG 检索**：BM25 粗排 + 标题/类型/关键词重排
 - **SQL 安全**：`sqlglot` AST 校验、表白名单、只读执行、超时与行数限制

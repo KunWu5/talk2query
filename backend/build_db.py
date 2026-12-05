@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from backend.schema_validate import SchemaValidationError, validate_schema  # noqa: E402
+from backend.cleaning import clean_value, normalize_options, sql_expr  # noqa: E402
 
 TYPE_MAP = {
     "text": "TEXT",
@@ -41,7 +42,9 @@ TYPE_MAP = {
 }
 
 
-def normalize(v, typ: str):
+def normalize(v, typ: str, cleaning=None):
+    if cleaning:
+        return clean_value(v, typ, cleaning)
     if typ == "timestamp":
         if isinstance(v, datetime):
             return v
@@ -92,29 +95,19 @@ def _sql_path(path: Path) -> str:
     return path.as_posix().replace("'", "''")
 
 
-def _build_csv_table(con, name: str, file_path: Path, cols: list) -> None:
+def _build_csv_table(con, name: str, file_path: Path, cols: list, cleaning=None) -> None:
     """CSV 走 DuckDB 原生读取，百万行也不会逐行 executemany。"""
+    opts = cleaning or {}
     exprs = []
     for c in cols:
         col = _ident(c["name"])
-        typ = c.get("type", "text")
-        if typ in ("text", "string"):
-            exprs.append(f"{col}")
-        elif typ in ("integer", "int"):
-            exprs.append(f"TRY_CAST(NULLIF(TRIM({col}), '') AS BIGINT) AS {col}")
-        elif typ in ("number", "float"):
-            exprs.append(f"TRY_CAST(NULLIF(TRIM({col}), '') AS DOUBLE) AS {col}")
-        elif typ == "date":
-            exprs.append(f"TRY_CAST(NULLIF(TRIM({col}), '') AS DATE) AS {col}")
-        elif typ == "timestamp":
-            exprs.append(f"TRY_CAST(NULLIF(TRIM({col}), '') AS TIMESTAMP) AS {col}")
-        else:
-            exprs.append(f"{col}")
+        exprs.append(f"{sql_expr(c['name'], c.get('type', 'text'), opts)} AS {col}")
     delim = ", DELIM='\\t'" if file_path.suffix.lower() == ".tsv" else ""
     select_sql = ", ".join(exprs)
+    distinct = "DISTINCT " if opts.get("dedupe") else ""
     con.execute(
         f'CREATE TABLE {_ident(name)} AS '
-        f"SELECT {select_sql} FROM read_csv_auto("
+        f"SELECT {distinct}{select_sql} FROM read_csv_auto("
         f"'{_sql_path(file_path)}', HEADER=TRUE, ALL_VARCHAR=TRUE{delim})"
     )
 
@@ -139,13 +132,15 @@ def _open_source(file_path: Path, sheet: str | None):
     return wb, header, rows
 
 
-def build(schema: dict, out_path: Path, mask_pii: bool = False):
+def build(schema: dict, out_path: Path, mask_pii: bool = False, cleaning=None):
+    cleaning = normalize_options(cleaning) if cleaning else {}
     out_path.parent.mkdir(parents=True, exist_ok=True)
     for p in (out_path, Path(str(out_path) + ".wal")):
         if p.exists():
             p.unlink()
 
     con = duckdb.connect(str(out_path))
+    counts = {}
     try:
         for table in schema.get("tables", []):
             name = table["name"]
@@ -161,8 +156,9 @@ def build(schema: dict, out_path: Path, mask_pii: bool = False):
             if file_path.suffix.lower() in (".csv", ".tsv", ".txt") and not (
                 mask_pii and any(c.get("pii") for c in cols)
             ):
-                _build_csv_table(con, name, file_path, cols)
+                _build_csv_table(con, name, file_path, cols, cleaning)
                 count = con.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0]
+                counts[name] = int(count)
                 print(f"{name}: {count} rows")
                 continue
 
@@ -180,7 +176,7 @@ def build(schema: dict, out_path: Path, mask_pii: bool = False):
                 for r in rows:
                     vals = []
                     for c in cols:
-                        v = normalize(r[idx[c["name"]]] if idx[c["name"]] < len(r) else None, c.get("type", "text"))
+                        v = normalize(r[idx[c["name"]]] if idx[c["name"]] < len(r) else None, c.get("type", "text"), cleaning)
                         if mask_pii and c.get("pii"):
                             v = mask(v)
                         vals.append(v)
@@ -193,12 +189,16 @@ def build(schema: dict, out_path: Path, mask_pii: bool = False):
             finally:
                 if handle is not None:
                     handle.close()
+            if cleaning.get("dedupe"):
+                con.execute(f'CREATE OR REPLACE TABLE "{name}" AS SELECT DISTINCT * FROM "{name}"')
             count = con.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0]
+            counts[name] = int(count)
             print(f"{name}: {count} rows")
         con.commit()
     finally:
         con.close()
     print(f"database={out_path}")
+    return counts
 
 
 if __name__ == "__main__":

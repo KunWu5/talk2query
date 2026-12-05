@@ -109,7 +109,21 @@ def _is_date(v: str) -> Tuple[bool, bool]:
         datetime.fromisoformat(s)
         return True, False
     except ValueError:
-        return False, False
+        pass
+    for fmt in ("%Y/%m/%d", "%d/%m/%Y", "%m/%d/%Y", "%Y.%m.%d", "%Y/%m/%d %H:%M:%S"):
+        try:
+            dt = datetime.strptime(s, fmt)
+            return True, "%H" in fmt
+        except ValueError:
+            continue
+    return False, False
+
+
+def _numeric_clean(v: Any) -> str:
+    s = str(v).strip()
+    for ch in ("¥", "￥", "$", "€", ",", " "):
+        s = s.replace(ch, "")
+    return s
 
 
 def infer_type(values: List[Any]) -> str:
@@ -121,11 +135,12 @@ def infer_type(values: List[Any]) -> str:
         return "text"
     if all(isinstance(v, bool) for v in nonempty):
         return "text"
-    if all(isinstance(v, int) or (isinstance(v, str) and re.fullmatch(r"-?\d+", v.strip())) for v in nonempty):
+    cleaned_numbers = [_numeric_clean(v) for v in nonempty]
+    if all(re.fullmatch(r"-?\d+", v) for v in cleaned_numbers):
         return "integer"
     try:
-        for v in nonempty:
-            float(str(v).strip())
+        for v in cleaned_numbers:
+            float(v)
         return "number"
     except (TypeError, ValueError):
         pass

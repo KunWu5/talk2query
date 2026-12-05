@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
   <title>语询 Talk2Query</title>
-  <link rel="stylesheet" href="./src/styles.css?v=20261205d" />
+  <link rel="stylesheet" href="./src/styles.css?v=20261205f" />
 </head>
 <body>
   <header>
@@ -109,7 +109,7 @@
       <div class="import-head">
         <div>
           <h3>导入数据</h3>
-          <p>上传 CSV / Excel / ZIP，自动识别字段和表关系并生成 schema 草稿。</p>
+          <p>上传 CSV / Excel / ZIP，自动识别字段和表关系；可选标准化清洗并预览前后样例。</p>
         </div>
         <button id="importClose" class="icon-btn" aria-label="关闭">×</button>
       </div>
@@ -139,6 +139,25 @@
             <div id="importRelations"></div>
           </div>
           <div id="importQuality" class="import-quality hidden"></div>
+          <div id="cleanPanel" class="clean-panel hidden">
+            <div class="import-subhead">
+              <span>数据标准化（可选）</span>
+              <span id="cleanMeta" class="profile-meta">默认只做安全格式清洗，不改业务含义</span>
+            </div>
+            <div class="clean-options">
+              <label class="clean-option"><input type="checkbox" id="cleanTrim" checked /> 去除首尾空格</label>
+              <label class="clean-option"><input type="checkbox" id="cleanEmpty" checked /> 空字符串转 NULL</label>
+              <label class="clean-option"><input type="checkbox" id="cleanNumbers" checked /> 数字去货币符号/千分位</label>
+              <label class="clean-option"><input type="checkbox" id="cleanDates" checked /> 统一日期格式</label>
+              <label class="clean-option"><input type="checkbox" id="cleanDedupe" /> 去除完全重复行</label>
+            </div>
+            <div class="clean-actions">
+              <select id="cleanTable" class="hidden" title="选择预览表"></select>
+              <button id="cleanPreviewBtn" type="button">预览清洗结果</button>
+              <span class="profile-meta">预览只展示前 5 行，确认后对全部数据生效</span>
+            </div>
+            <div id="cleanPreview" class="clean-preview hidden"></div>
+          </div>
           <div id="importTableRow" class="import-row import-row-bottom">
             <label class="import-label">表名</label>
             <input id="importTable" class="import-input" />
@@ -235,6 +254,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261205d"></script>
+  <script type="module" src="./src/main.js?v=20261205f"></script>
 </body>
 </html>

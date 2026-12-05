@@ -20,6 +20,7 @@ from .audit import (
     finish_query, get_logs, init_audit, list_history, set_favorite, start_query,
 )
 from .build_db import build as build_database
+from .cleaning import normalize_options, preview_csv
 from .data_quality import run_quality
 from .export import content_disposition, csv_stream, prepare_export
 from .executor import execute
@@ -101,6 +102,13 @@ class ImportConfirmRequest(BaseModel):
     examples: List[str] = []
     tables: Optional[List[Dict]] = None
     relationships: Optional[List[str]] = None
+    cleaning: Dict[str, bool] = {}
+
+
+class CleanPreviewRequest(BaseModel):
+    import_id: str
+    table_name: str = ""
+    options: Dict[str, bool] = {}
 
 
 @app.get("/health")
@@ -184,6 +192,31 @@ async def import_upload(filename: str, request: Request) -> Dict:
         raw = await request.body()
         meta = save_upload_bytes(filename, raw)
         return {"status": "ok", **meta}
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
+@app.post("/api/import/clean-preview")
+def import_clean_preview(req: CleanPreviewRequest) -> Dict:
+    try:
+        meta = load_import(req.import_id)
+        tables = meta.get("tables") or []
+        table = None
+        if tables:
+            table = next((t for t in tables if t.get("table_name") == req.table_name), tables[0])
+        else:
+            table = {
+                "table_name": meta.get("table_name"),
+                "source_file": meta.get("source_file"),
+                "columns": meta.get("columns") or [],
+            }
+        if not table or not table.get("source_file"):
+            raise ValueError("找不到可预览的数据文件")
+        path = Path(table["source_file"])
+        if path.suffix.lower() not in (".csv", ".tsv", ".txt"):
+            raise ValueError("当前预览支持 CSV / TSV；Excel 导入仍会按规则建库")
+        result = preview_csv(path, table.get("columns") or [], req.options)
+        return {"status": "ok", "table": table.get("table_name"), "preview": result}
     except Exception as exc:
         return {"status": "error", "error": str(exc)}
 
@@ -414,9 +447,14 @@ def import_confirm(req: ImportConfirmRequest) -> Dict:
         base["rules"] = (req.rules or base.get("rules") or [])[:12]
         base["examples"] = [str(x)[:80] for x in (req.examples or base.get("examples") or [])[:10]]
         base["database"] = {"path": db.relative_to(ROOT).as_posix()}
-        sp.write_text(yaml.safe_dump(base, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
-        build_database(base, db)
+        counts = build_database(base, db, cleaning=normalize_options(req.cleaning))
+        if counts:
+            row_count = sum(counts.values())
+            for t in base.get("tables", []):
+                if t.get("name") in counts:
+                    t["description"] = f"导入的数据表，共 {counts[t['name']]} 行"
+        sp.write_text(yaml.safe_dump(base, allow_unicode=True, sort_keys=False), encoding="utf-8")
         validate_schema(str(sp), check_db=True)
         set_active(profile_slug)
         clear_knowledge_cache()
