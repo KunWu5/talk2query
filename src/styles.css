@@ -86,7 +86,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{border:1px solid 
 .status.ok{color:#6ee7b7;border-color:#065f46;background:#064e3b}
 .status.err{color:#fca5a5;border-color:#7f1d1d;background:#450a0a}
 code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:14px}
-#resultTable{width:auto}
+#resultTable{width:100%}
 #resultTable th.num,#resultTable td.num{text-align:left;font-variant-numeric:tabular-nums}
 td.empty{color:#9ca3af;font-style:italic}
 .summary-note{border-top:1px solid #e5e7eb;margin-top:12px;padding:11px 18px;color:#9ca3af;font-size:13px}
