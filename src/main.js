@@ -173,6 +173,7 @@ function renderSummary(text, rows) {
   const fields = Object.keys(rows[0]);
   const numericFields = fields.filter(f => rows.some(r => typeof r[f] === 'number'));
   const labelField = fields.find(f => !numericFields.includes(f)) || fields[0];
+  const hasLabelField = fields.some(f => !numericFields.includes(f));
   const valueField = numericFields[0];
 
   if (!labelField || !valueField) {
@@ -199,7 +200,13 @@ function renderSummary(text, rows) {
   const bottom = validItems[validItems.length - 1] || items[items.length - 1];
   const pct = total > 0 ? (x => (x / total * 100).toFixed(1) + '%') : (() => '-');
 
-  lead.textContent = `共 ${rows.length} 行。${top.label}最高，为 ${fmtNumber(top.value)}，占 ${pct(top.value)}；${bottom.label}最低，为 ${fmtNumber(bottom.value)}。`;
+  if (rows.length === 1) {
+    lead.textContent = hasLabelField
+      ? `共 1 行。${top.label}的 ${valueField} 为 ${fmtNumber(top.value)}。`
+      : `共 1 行。${valueField} 为 ${fmtNumber(top.value)}。`;
+  } else {
+    lead.textContent = `共 ${rows.length} 行。${top.label}最高，为 ${fmtNumber(top.value)}，占 ${pct(top.value)}；${bottom.label}最低，为 ${fmtNumber(bottom.value)}。`;
+  }
   if (emptyItems.length) {
     lead.textContent += ` 另有 ${emptyItems.length} 行空区域，金额 ${fmtNumber(emptyValue)}，建议核查。`;
   }
