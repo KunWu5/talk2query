@@ -918,7 +918,7 @@ function resetPanels() {
   $('sqlBox').textContent = '';
   $('summaryLead').textContent = '提问后自动生成关键结论。';
   $('summaryHighlights').innerHTML = '<div class="summary-placeholder">暂无数据</div>';
-  $('summaryNotes').textContent = '业务发现与验证建议会显示在这里。';
+  $('summaryNotes').textContent = '';
   $('resultTable').querySelector('thead').innerHTML = '';
   $('resultTable').querySelector('tbody').innerHTML = '';
   $('rowCount').textContent = '0 行';
