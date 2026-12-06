@@ -8,11 +8,15 @@
     header{background:#111827;color:#fff;padding:22px 32px;font-size:22px;font-weight:600}
     main{max-width:1600px;margin:0 auto;padding:30px}
     .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-bottom:26px}
-    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,.05);text-align:center}
     .card .num{font-size:40px;font-weight:700;margin-top:8px;font-variant-numeric:tabular-nums}
     .card .label{color:#6b7280;font-size:15px}
     h2{font-size:20px;margin:30px 0 13px}
     table{border-collapse:collapse;width:100%;background:#fff;border:1px solid #e5e7eb;font-size:15px}
+    table.error-table{table-layout:fixed}
+    table.error-table th:first-child,table.error-table td:first-child{width:calc(100% - 130px);overflow-wrap:anywhere}
+    table.error-table th:last-child,table.error-table td:last-child{width:130px;text-align:center;white-space:nowrap}
+    table.error-table th,table.error-table td{vertical-align:middle}
     table.recent{table-layout:fixed}
     table.recent th:nth-child(1){width:170px}
     table.recent th:nth-child(2){width:260px}
@@ -37,7 +41,7 @@
   </div>
 
   <h2>失败原因分布</h2>
-  <table><thead><tr><th>错误</th><th>次数</th></tr></thead><tbody id="errorBody"></tbody></table>
+  <table class="error-table"><thead><tr><th>错误</th><th>次数</th></tr></thead><tbody id="errorBody"></tbody></table>
 
   <h2>最近查询</h2>
   <table class="recent">
