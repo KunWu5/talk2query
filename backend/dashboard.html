@@ -57,6 +57,16 @@
   </table>
 </main>
 <script>
+function formatLogTime(v){
+  let s=String(v||'').trim();
+  if(!s) return '';
+  // 旧记录是容器 UTC 的 naive ISO；新记录带 Z，浏览器会自动转本地时区。
+  if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(s)) s += 'Z';
+  const d=new Date(s);
+  if(Number.isNaN(d.getTime())) return s;
+  const p=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
 function cell(v){const td=document.createElement('td');td.textContent=v??'';return td;}
 async function load(){
   const data = await (await fetch('/api/logs?limit=50')).json();
@@ -77,7 +87,7 @@ async function load(){
   const rb=document.getElementById('recentBody'); rb.innerHTML='';
   data.recent.forEach(r=>{
     const tr=document.createElement('tr');
-    tr.appendChild(cell(r.ts));
+    tr.appendChild(cell(formatLogTime(r.ts)));
     tr.appendChild(cell(r.question));
     const st=cell(r.status); st.className=r.status==='success'?'ok':'err'; tr.appendChild(st);
     tr.appendChild(cell(r.rows));

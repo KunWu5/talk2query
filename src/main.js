@@ -1098,7 +1098,11 @@ $('newChatBtn').onclick = () => {
 let historyMode = 'recent';
 
 function historyTime(ts) {
-  const d = new Date(ts);
+  let s = String(ts || '').trim();
+  if (!s) return '';
+  // 兼容旧版 UTC naive 时间和新版带 Z 的时间。
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(s)) s += 'Z';
+  const d = new Date(s);
   if (Number.isNaN(d.getTime())) return ts || '';
   return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 }

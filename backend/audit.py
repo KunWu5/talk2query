@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -61,7 +61,7 @@ def log_query(question: str, sql: Optional[str], status: str,
         con.execute(
             "INSERT INTO query_logs (ts,question,sql,status,rows,error,profile,duration_ms,"
             "cache_hit,first_token_ms,tokens,cost) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            (datetime.now().isoformat(timespec="seconds"), question, sql, status,
+            (datetime.now(timezone.utc).isoformat(timespec="seconds"), question, sql, status,
              rows, error, profile, duration_ms, cache_hit, first_token_ms, tokens, cost),
         )
         con.commit()
@@ -78,7 +78,7 @@ def start_query(question: str, sql: Optional[str], profile: str = "") -> Optiona
             cur = con.execute(
                 "INSERT INTO query_logs (ts,question,sql,status,rows,error,profile,duration_ms) "
                 "VALUES (?,?,?,?,?,?,?,?)",
-                (datetime.now().isoformat(timespec="seconds"), question, sql, "running", 0, "", profile, 0),
+                (datetime.now(timezone.utc).isoformat(timespec="seconds"), question, sql, "running", 0, "", profile, 0),
             )
             con.commit()
             return int(cur.lastrowid)
