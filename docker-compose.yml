@@ -22,4 +22,14 @@ services:
       RERANK_MODEL: ${RERANK_MODEL:-BAAI/bge-reranker-v2-m3-int8}
       EMBEDDING_MODEL_PATH: ${EMBEDDING_MODEL_PATH:-/app/models/bge-small-zh-v1.5}
       RERANK_MODEL_PATH: ${RERANK_MODEL_PATH:-/app/models/bge-reranker-v2-m3-int8}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      CACHE_TTL: ${CACHE_TTL:-3600}
+      LLM_COST_PER_1K: ${LLM_COST_PER_1K:-0}
+    restart: unless-stopped
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
     restart: unless-stopped

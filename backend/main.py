@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import copy
+import json
+import os
 import re
 import shutil
 import time
@@ -20,6 +22,7 @@ from .audit import (
     finish_query, get_logs, init_audit, list_history, set_favorite, start_query,
 )
 from .build_db import build as build_database
+from .cache import cache, make_key
 from .cleaning import normalize_options, preview_csv
 from .vector_retrieval import status as retrieval_status
 from .data_quality import run_quality
@@ -37,7 +40,7 @@ from .profile_store import (
     slugify as profile_slug_name,
 )
 from .schema_draft import refine as refine_schema, refine_multi as refine_multi_schema
-from .schema_loader import get_schema as load_schema_config, table_names
+from .schema_loader import current_schema_path, get_schema as load_schema_config, table_names
 from .schema_validate import validate_schema
 from .sql_guard import validate_sql
 
@@ -119,6 +122,7 @@ def health() -> Dict:
         "adapter": type(adapter).__name__,
         "tables": table_names(),
         "retrieval": retrieval_status(),
+        "cache": cache.status(),
     }
 
 
@@ -481,32 +485,67 @@ def import_confirm(req: ImportConfirmRequest) -> Dict:
         return {"status": "error", "error": str(exc)}
 
 
-@app.post("/api/ask")
-def ask(req: AskRequest) -> Dict:
-    question = req.question.strip()
-    if not question:
-        return {"status": "error", "error": "问题不能为空"}
+def _context(req: AskRequest) -> List[Dict[str, str]]:
     context = []
     for turn in (req.context or [])[-3:]:
         q = str(turn.get("question", "")).strip()[:500]
         s = str(turn.get("sql", "")).strip()[:4000]
         if q and s:
             context.append({"question": q, "sql": s})
+    return context
+
+
+def _cache_key(question: str, context: List[Dict[str, str]], profile: str) -> str:
+    try:
+        schema = current_schema_path()
+        sig = f"{schema}:{schema.stat().st_mtime_ns}"
+    except Exception:
+        sig = "unknown"
+    return make_key(question, context, profile, sig)
+
+
+def _tokens(*texts: str) -> int:
+    # 无 tokenizer 时的保守估算；只用于成本和时延趋势，不作为账单依据。
+    return max(1, sum(len(str(t or "")) for t in texts) // 4)
+
+
+def _cost(tokens: int) -> float:
+    per_1k = float(os.getenv("LLM_COST_PER_1K", "0") or 0)
+    return round(tokens / 1000.0 * per_1k, 6)
+
+
+def _sse(event: str, payload: Dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False, default=str)}\n\n"
+
+
+@app.post("/api/ask")
+def ask(req: AskRequest) -> Dict:
+    question = req.question.strip()
+    if not question:
+        return {"status": "error", "error": "问题不能为空"}
+    context = _context(req)
+    profile = get_active() or ""
+    key = _cache_key(question, context, profile)
+    t0 = time.monotonic()
+    log_id = start_query(question, None, profile=profile)
+
+    cached = cache.get(key)
+    if cached:
+        finish_query(log_id, question, cached.get("sql"), "success",
+                     rows=len(cached.get("rows") or []), profile=profile,
+                     duration_ms=int((time.monotonic() - t0) * 1000),
+                     cache_hit=1)
+        return {**cached, "cached": True}
 
     docs = retrieve(question)
     sql = None
     raw_sql = None
-    profile = get_active() or ""
-    t0 = time.monotonic()
-    log_id = start_query(question, None, profile=profile)
     try:
         raw_sql = adapter.generate_sql(question, docs, context)
         sql = validate_sql(raw_sql)
         rows: List[Dict] = execute(sql)
         summary = adapter.generate_summary(question, sql, rows)
-        finish_query(log_id, question, sql, "success", rows=len(rows),
-                     profile=profile, duration_ms=int((time.monotonic() - t0) * 1000))
-        return {
+        payload = {
             "status": "ok",
             "question": question,
             "docs": docs,
@@ -515,6 +554,10 @@ def ask(req: AskRequest) -> Dict:
             "rows": rows,
             "summary": summary,
         }
+        cache.set(key, payload)
+        finish_query(log_id, question, sql, "success", rows=len(rows),
+                     profile=profile, duration_ms=int((time.monotonic() - t0) * 1000))
+        return payload
     except Exception as exc:
         finish_query(log_id, question, sql or raw_sql, "error", error=str(exc),
                      profile=profile, duration_ms=int((time.monotonic() - t0) * 1000))
@@ -525,6 +568,91 @@ def ask(req: AskRequest) -> Dict:
             "sql": sql,
             "error": str(exc),
         }
+
+
+@app.post("/api/ask/stream")
+async def ask_stream(req: AskRequest):
+    question = req.question.strip()
+    if not question:
+        return {"status": "error", "error": "问题不能为空"}
+    context = _context(req)
+    profile = get_active() or ""
+    key = _cache_key(question, context, profile)
+
+    async def event_stream():
+        t0 = time.monotonic()
+        log_id = start_query(question, None, profile=profile)
+        cached = cache.get(key)
+        if cached:
+            finish_query(log_id, question, cached.get("sql"), "success",
+                         rows=len(cached.get("rows") or []), profile=profile,
+                         duration_ms=int((time.monotonic() - t0) * 1000),
+                         cache_hit=1)
+            yield _sse("status", {"step": 1, "label": "命中缓存"})
+            yield _sse("result", {**cached, "cached": True})
+            yield _sse("done", {"cached": True})
+            return
+
+        docs = []
+        sql = None
+        first_token_ms = 0
+        try:
+            yield _sse("status", {"step": 1, "label": "RAG 检索"})
+            docs = retrieve(question)
+            yield _sse("docs", {"docs": docs})
+
+            yield _sse("status", {"step": 2, "label": "拼接提示词"})
+            yield _sse("status", {"step": 3, "label": "生成 SQL"})
+            raw_sql = adapter.generate_sql(question, docs, context)
+
+            yield _sse("status", {"step": 4, "label": "SQL 校验"})
+            sql = validate_sql(raw_sql)
+            yield _sse("sql", {"sql": sql})
+
+            yield _sse("status", {"step": 5, "label": "DuckDB 执行"})
+            rows: List[Dict] = execute(sql)
+
+            yield _sse("status", {"step": 6, "label": "生成结果解读"})
+            summary = adapter.generate_summary(question, sql, rows)
+
+            # 当前适配器返回完整摘要；按句切块推送，保证前端能看到渐进式结果。
+            chunks = re.findall(r"[^。！？\n]+[。！？\n]?", summary) or [summary]
+            for chunk in chunks:
+                if not chunk:
+                    continue
+                if first_token_ms == 0:
+                    first_token_ms = int((time.monotonic() - t0) * 1000)
+                yield _sse("summary_delta", {"text": chunk})
+            payload = {
+                "status": "ok",
+                "question": question,
+                "docs": docs,
+                "sql": sql,
+                "row_count": len(rows),
+                "rows": rows,
+                "summary": summary,
+                "cached": False,
+            }
+            tokens = _tokens(question, " ".join(d.get("text", "") for d in docs), sql, summary)
+            cost = _cost(tokens)
+            cache.set(key, {k: v for k, v in payload.items() if k != "cached"})
+            finish_query(log_id, question, sql, "success", rows=len(rows),
+                         profile=profile, duration_ms=int((time.monotonic() - t0) * 1000),
+                         first_token_ms=first_token_ms, tokens=tokens, cost=cost)
+            yield _sse("result", payload)
+            yield _sse("done", {"cached": False, "first_token_ms": first_token_ms})
+        except Exception as exc:
+            finish_query(log_id, question, sql or None, "error", error=str(exc),
+                         profile=profile, duration_ms=int((time.monotonic() - t0) * 1000),
+                         first_token_ms=first_token_ms)
+            yield _sse("error", {"status": "error", "question": question,
+                                 "docs": docs, "sql": sql, "error": str(exc)})
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/", response_class=FileResponse)

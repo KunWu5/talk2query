@@ -40,6 +40,13 @@
     <div class="card"><div class="label">成功率</div><div class="num" id="statRate">-</div></div>
   </div>
 
+  <div class="cards">
+    <div class="card"><div class="label">缓存命中率</div><div class="num" id="statCache">-</div></div>
+    <div class="card"><div class="label">平均时延</div><div class="num" id="statAvg">-</div></div>
+    <div class="card"><div class="label">P95 时延</div><div class="num" id="statP95">-</div></div>
+    <div class="card"><div class="label">估算成本</div><div class="num" id="statCost">-</div></div>
+  </div>
+
   <h2>失败原因分布</h2>
   <table class="error-table"><thead><tr><th>错误</th><th>次数</th></tr></thead><tbody id="errorBody"></tbody></table>
 
@@ -57,6 +64,11 @@ async function load(){
   document.getElementById('statSuccess').textContent=data.success;
   document.getElementById('statFailed').textContent=data.failed;
   document.getElementById('statRate').textContent=(data.success_rate*100).toFixed(1)+'%';
+  const m = data.metrics || {};
+  document.getElementById('statCache').textContent=((m.cache_hit_rate || 0)*100).toFixed(1)+'%';
+  document.getElementById('statAvg').textContent=Math.round(m.avg_duration_ms || 0)+' ms';
+  document.getElementById('statP95').textContent=Math.round(m.p95_duration_ms || 0)+' ms';
+  document.getElementById('statCost').textContent='¥'+Number(m.cost || 0).toFixed(4);
 
   const eb=document.getElementById('errorBody'); eb.innerHTML='';
   if(!data.top_errors.length){eb.innerHTML='<tr><td colspan="2" class="empty">暂无失败记录</td></tr>';}

@@ -80,6 +80,8 @@ flowchart LR
 - **数据标准化**：导入时可选择去空格、空字符串转 NULL、数字清洗、日期统一与去重，并预览前后样例
 - **Schema 驱动**：换表只改 `schema.yaml`，不改 Python 代码
 - **RAG 检索**：BM25 + bge-small-zh 向量召回 + RRF 融合 + bge-reranker 重排，支持 `bm25 / hybrid / hybrid_rerank` 三种模式
+- **流式与缓存**：`/api/ask/stream` SSE 推送阶段状态和结果；Redis 查询缓存，未配置 Redis 时自动降级为进程内 TTL 缓存
+- **可观测性**：审计记录缓存命中、首 token 延迟、总时延、token 估算和成本，`/dashboard` 展示平均/P95 时延与缓存命中率
 - **SQL 安全**：`sqlglot` AST 校验、表白名单、只读执行、超时与行数限制
 - **多轮追问**：保留最近 3 轮上下文，支持「只看 SP 呢」「按月拆开呢」
 - **查询历史**：当前数据源历史、收藏、SQL/错误详情、一键重跑
@@ -121,6 +123,7 @@ talk2query/
 │   ├── build_db.py            # 按 schema 从 CSV/Excel 生成 DuckDB
 │   ├── build_olist_db.py      # 从 Olist archive.zip 构建 DuckDB
 │   ├── knowledge.py           # BM25 / 混合检索 / 重排调度
+│   ├── cache.py               # Redis / 进程内查询缓存
 │   ├── vector_retrieval.py    # FastEmbed + FAISS + RRF + cross-encoder
 │   ├── sql_guard.py           # sqlglot AST 只读校验
 │   ├── executor.py            # DuckDB 只读执行
@@ -205,6 +208,7 @@ docker compose up --build
 | GET | `/health` | 健康检查，返回适配器与表名 |
 | GET | `/api/schema` | 表结构、知识库、schema 配置 |
 | POST | `/api/ask` | 输入 `{"question": "..."}`，返回 RAG 片段、SQL、结果、总结 |
+| POST | `/api/ask/stream` | 同 `/api/ask`，SSE 流式返回阶段状态、SQL、摘要和最终结果 |
 | GET | `/api/selftest` | 不调用模型，执行一条后端自检 SQL |
 | GET | `/api/logs` | 查询统计、失败原因、最近记录 |
 | GET | `/api/history` | 当前数据源最近查询；`favorites=1` 只看收藏 |
@@ -419,6 +423,39 @@ SQL 生成后不会直接执行，必须通过 `backend/sql_guard.py`：
 - 导出 SQL 仍会经过只读校验和白名单检查，不能导出未授权表。
 - 查询历史只显示升级后带 profile 的记录；旧日志没有数据源信息。
 - 当前是本地单用户版本，无登录、权限、审计归档和定时任务。
+
+## 流式输出与可观测性
+
+`/api/ask/stream` 使用 SSE 推送：
+
+```text
+status        阶段状态：检索 / 生成 SQL / 校验 / 执行 / 解读
+docs          检索到的 schema / 指标 / 规则
+sql           生成的 SQL
+summary_delta 解读文本分块
+result        完整结果
+done          结束标记
+```
+
+查询结果会缓存：
+
+```text
+Redis 可用：使用 Redis
+Redis 不可用：自动降级为进程内 TTL 缓存
+缓存键包含：问题、最近 3 轮上下文、当前 profile、schema 版本
+```
+
+`/dashboard` 额外展示：
+
+```text
+缓存命中率
+平均时延
+P95 时延
+token 估算
+成本估算
+```
+
+成本为近似值，使用字符数估算 token；可通过 `LLM_COST_PER_1K` 配置单价。
 
 ## 检索评测
 

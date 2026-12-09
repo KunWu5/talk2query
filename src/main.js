@@ -991,6 +991,67 @@ function resetConversation() {
   renderContext();
 }
 
+async function askStream(question, context, onEvent) {
+  const resp = await fetch(`${API_BASE}/api/ask/stream`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, context })
+  });
+  if (!resp.ok) {
+    let detail = `HTTP ${resp.status}`;
+    try { const j = await resp.json(); detail = j.detail || j.error || detail; } catch {}
+    throw new Error(detail);
+  }
+  if (!resp.body) throw new Error('浏览器不支持流式读取');
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finalData = null;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let cut;
+    while ((cut = buffer.indexOf('\n\n')) >= 0) {
+      const block = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      let event = 'message';
+      const dataLines = [];
+      block.split('\n').forEach(line => {
+        if (line.startsWith('event:')) event = line.slice(6).trim();
+        else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+      });
+      if (!dataLines.length) continue;
+      let payload;
+      try { payload = JSON.parse(dataLines.join('\n')); }
+      catch { continue; }
+      if (event === 'error') throw new Error(payload.error || '流式处理失败');
+      if (event === 'result') finalData = payload;
+      if (onEvent) onEvent(event, payload);
+    }
+  }
+  if (!finalData) throw new Error('流式响应没有返回结果');
+  return finalData;
+}
+
+function handleStreamEvent(event, payload) {
+  if (event === 'status' && Number.isFinite(Number(payload.step))) {
+    const step = Number(payload.step);
+    for (let i = 0; i < step; i++) setStep(i, 'done');
+    setStep(step, 'active');
+  } else if (event === 'docs') {
+    renderDocs(payload.docs || []);
+  } else if (event === 'sql') {
+    lastSql = payload.sql || '';
+    $('sqlBox').classList.remove('hidden');
+    $('sqlBox').textContent = lastSql;
+  } else if (event === 'summary_delta') {
+    if ($('summaryNotes').textContent === '') {
+      $('summaryNotes').textContent = '正在生成解读…';
+    }
+  }
+}
+
 async function ask(question) {
   if (busy) return;
   if (!question) { msg('请输入问题。', 'err'); return; }
@@ -1000,10 +1061,16 @@ async function ask(question) {
   setStep(1, 'active');
   try {
     const context = conversation.slice(-3);
-    const data = await request('/api/ask', {
-      method: 'POST',
-      body: JSON.stringify({ question, context })
-    });
+    let data;
+    try {
+      data = await askStream(question, context, handleStreamEvent);
+    } catch (streamError) {
+      // 流式不可用时保持旧接口兼容。
+      data = await request('/api/ask', {
+        method: 'POST',
+        body: JSON.stringify({ question, context })
+      });
+    }
     if (data.status !== 'ok') throw new Error(data.error || '后端处理失败');
     conversation.push({ question: data.question || question, sql: data.sql || '' });
     conversation = conversation.slice(-3);
