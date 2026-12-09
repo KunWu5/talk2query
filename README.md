@@ -33,23 +33,27 @@ flowchart LR
         D[(DuckDB<br/>本地分析数据)]
         Q[数据源与质量<br/>profile / 全量检查]
         C[数据标准化<br/>清洗规则 / 前后预览]
+        K[(Redis 缓存<br/>问题 + schema 版本)]
         E[全量 CSV<br/>流式导出]
-        H[(审计日志<br/>问题 / SQL / 耗时)]
+        H[(审计日志<br/>时延 / 缓存 / token)]
+        M[日志与监控面板<br/>P95 / 命中率 / 成本]
         A --> R --> L --> G --> D
         A --> Q
         A --> C --> D
+        A --> K
+        K -.缓存命中.-> A
         A --> E
-        A --> H
+        A --> H --> M
     end
 
-    F -->|/api/ask| A
+    F -->|/api/ask 或 /stream| A
     F -->|/api/import| C
     F -->|/api/export| E
     D -->|结果| A
-    A -->|SQL / 结果 / 总结| F
+    A -->|JSON / SSE 阶段事件| F
 ```
 
-前端不直接连数据库、不直接调模型。数据库文件、模型密钥、SQL 校验和审计都留在服务端；导入时可选标准化规则并预览前后样例；导出走独立的服务端流式接口，不受页面 1000 行展示限制。
+前端不直接连数据库、不直接调模型。数据库文件、模型密钥、SQL 校验和审计都留在服务端；导入时可选标准化规则并预览前后样例；查询支持 SSE 阶段流式返回与 Redis 缓存，导出走独立的服务端流式接口，不受页面 1000 行展示限制。
 
 ## 界面预览
 
@@ -72,6 +76,10 @@ flowchart LR
 ### 导入时数据标准化与预览
 
 ![数据标准化](docs/screenshots/05-cleaning.png)
+
+### 查询日志与可观测性
+
+![查询日志与监控](docs/screenshots/06-dashboard.png)
 
 ## 功能
 
