@@ -88,6 +88,7 @@ flowchart LR
 - **数据标准化**：导入时可选择去空格、空字符串转 NULL、数字清洗、日期统一与去重，并预览前后样例
 - **Schema 驱动**：换表只改 `schema.yaml`，不改 Python 代码
 - **RAG 检索**：BM25 + bge-small-zh 向量召回 + RRF 融合 + bge-reranker 重排，支持 `bm25 / hybrid / hybrid_rerank` 三种模式
+- **字段存在性校验**：生成 SQL 前检查问题中的支付方式、品类、卖家、评价等概念；当前数据源缺字段时直接提示，不静默替换成其他维度
 - **流式与缓存**：`/api/ask/stream` SSE 推送阶段状态和结果；Redis 查询缓存，未配置 Redis 时自动降级为进程内 TTL 缓存
 - **可观测性**：审计记录缓存命中、首 token 延迟、总时延、token 估算和成本，`/dashboard` 展示平均/P95 时延与缓存命中率
 - **SQL 安全**：`sqlglot` AST 校验、表白名单、只读执行、超时与行数限制
@@ -99,7 +100,7 @@ flowchart LR
 - **查询审计**：每次请求记录问题、SQL、状态、行数和耗时（审计日志使用独立 SQLite 文件）
 - **失败分析面板**：`/dashboard` 展示成功率、失败原因和最近查询
 - **评测**：Olist 20 题自然语言评测，当前 20/20
-- **测试与 CI**：pytest（20 个测试）+ GitHub Actions
+- **测试与 CI**：pytest（23 个测试）+ GitHub Actions
 - **Docker**：`docker compose up --build` 一条命令启动
 
 ## 目录结构
@@ -131,6 +132,7 @@ talk2query/
 │   ├── build_db.py            # 按 schema 从 CSV/Excel 生成 DuckDB
 │   ├── build_olist_db.py      # 从 Olist archive.zip 构建 DuckDB
 │   ├── knowledge.py           # BM25 / 混合检索 / 重排调度
+│   ├── query_guard.py         # 问题与 schema 字段存在性校验
 │   ├── cache.py               # Redis / 进程内查询缓存
 │   ├── vector_retrieval.py    # FastEmbed + FAISS + RRF + cross-encoder
 │   ├── sql_guard.py           # sqlglot AST 只读校验

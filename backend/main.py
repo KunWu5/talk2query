@@ -24,6 +24,7 @@ from .audit import (
 from .build_db import build as build_database
 from .cache import cache, make_key
 from .cleaning import normalize_options, preview_csv
+from .query_guard import check_question
 from .vector_retrieval import status as retrieval_status
 from .data_quality import run_quality
 from .export import content_disposition, csv_stream, prepare_export
@@ -523,6 +524,18 @@ def ask(req: AskRequest) -> Dict:
     question = req.question.strip()
     if not question:
         return {"status": "error", "error": "问题不能为空"}
+    unsupported = check_question(question)
+    if unsupported:
+        profile = get_active() or ""
+        log_id = start_query(question, None, profile=profile)
+        finish_query(log_id, question, None, "error", error=unsupported["message"],
+                     profile=profile)
+        return {
+            "status": "error",
+            "question": question,
+            "error": unsupported["message"],
+            "unsupported": unsupported,
+        }
     context = _context(req)
     profile = get_active() or ""
     key = _cache_key(question, context, profile)
@@ -580,6 +593,15 @@ async def ask_stream(req: AskRequest):
     key = _cache_key(question, context, profile)
 
     async def event_stream():
+        unsupported = check_question(question)
+        if unsupported:
+            log_id = start_query(question, None, profile=profile)
+            finish_query(log_id, question, None, "error", error=unsupported["message"],
+                         profile=profile)
+            yield _sse("error", {"status": "error", "question": question,
+                                 "error": unsupported["message"],
+                                 "unsupported": unsupported})
+            return
         t0 = time.monotonic()
         log_id = start_query(question, None, profile=profile)
         cached = cache.get(key)
