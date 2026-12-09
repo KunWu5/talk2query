@@ -91,7 +91,7 @@ flowchart LR
 - **查询审计**：每次请求记录问题、SQL、状态、行数和耗时（审计日志使用独立 SQLite 文件）
 - **失败分析面板**：`/dashboard` 展示成功率、失败原因和最近查询
 - **评测**：Olist 20 题自然语言评测，当前 20/20
-- **测试与 CI**：pytest（17 个测试）+ GitHub Actions
+- **测试与 CI**：pytest（20 个测试）+ GitHub Actions
 - **Docker**：`docker compose up --build` 一条命令启动
 
 ## 目录结构
