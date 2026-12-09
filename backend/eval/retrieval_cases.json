@@ -1,0 +1,22 @@
+[
+  {"id":"orders","question":"有效订单总数是多少？","relevant":["订单数","订单主表与一对多关系"]},
+  {"id":"gmv","question":"总销售额（GMV）是多少？","relevant":["默认销售额口径","实收销售额"]},
+  {"id":"customers","question":"客户数是多少？","relevant":["客户数","客户数口径"]},
+  {"id":"items_sales","question":"商品销售额（仅商品价格，不含运费）是多少？","relevant":["商品销售额"]},
+  {"id":"aov","question":"平均客单价是多少？","relevant":["客单价"]},
+  {"id":"monthly","question":"每月的有效订单数和销售额分别是多少？","relevant":["订单数","实收销售额","时间与履约"]},
+  {"id":"state_sales","question":"各州销售额排行是怎样的？","relevant":["客户表","实收销售额","地理口径"]},
+  {"id":"category_sales","question":"各品类商品销售额排行是怎样的？","relevant":["商品表","品类翻译表","品类名称","商品销售额"]},
+  {"id":"payment","question":"各支付方式的支付金额和笔数是多少？","relevant":["支付表","实收销售额","销售额双口径"]},
+  {"id":"review_avg","question":"平均评价分是多少？","relevant":["评价表","平均评分"]},
+  {"id":"bad_rate","question":"差评率是多少？","relevant":["评价表","平均评分"]},
+  {"id":"cancel_rate","question":"取消订单占比是多少？","relevant":["取消订单","订单主表与一对多关系"]},
+  {"id":"freight","question":"运费总额是多少？","relevant":["运费","商品销售额"]},
+  {"id":"ontime","question":"准时交付率是多少？","relevant":["延迟交付率","时间与履约"]},
+  {"id":"delivery_days","question":"平均交付天数是多少？","relevant":["平均配送天数","时间与履约"]},
+  {"id":"seller_bad_rate","question":"至少有 10 条评价的卖家中，差评率最高的是谁？","relevant":["卖家表","评价表","平均评分","订单主表与一对多关系"]},
+  {"id":"top_seller_reviews","question":"评价订单数最多的卖家是谁？","relevant":["卖家表","评价表","订单主表与一对多关系"]},
+  {"id":"customer_state_orders","question":"订单数最多的客户州是哪个？","relevant":["客户表","订单数","地理口径"]},
+  {"id":"category_items","question":"销量最高的商品品类是什么？","relevant":["商品表","商品销售额","品类名称"]},
+  {"id":"card_share","question":"信用卡支付金额占比是多少？","relevant":["支付表","实收销售额","销售额双口径"]}
+]

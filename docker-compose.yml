@@ -9,6 +9,7 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - ./data:/app/data
+      - ../models:/app/models:ro
     environment:
       SCHEMA_PATH: ${SCHEMA_PATH:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-rule}
@@ -16,4 +17,9 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
       LLM_TRUST_ENV: ${LLM_TRUST_ENV:-true}
+      RETRIEVAL_MODE: ${RETRIEVAL_MODE:-hybrid_rerank}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-zh-v1.5}
+      RERANK_MODEL: ${RERANK_MODEL:-BAAI/bge-reranker-v2-m3-int8}
+      EMBEDDING_MODEL_PATH: ${EMBEDDING_MODEL_PATH:-/app/models/bge-small-zh-v1.5}
+      RERANK_MODEL_PATH: ${RERANK_MODEL_PATH:-/app/models/bge-reranker-v2-m3-int8}
     restart: unless-stopped

@@ -9,7 +9,7 @@
 
 ```text
 自然语言问题
-  → BM25 + 重排检索（表结构 / 字段说明 / 指标口径）
+  → BM25 + 向量混合 + RRF + 重排（表结构 / 字段说明 / 指标口径）
   → 拼接提示词
   → LLM 生成 SQL
   → AST 级只读校验
@@ -27,7 +27,7 @@ flowchart LR
 
     subgraph S[FastAPI 服务端]
         A[API 统一入口]
-        R[RAG 检索<br/>schema / 指标 / 规则]
+        R[RAG 检索<br/>BM25 + 向量 + RRF + 重排]
         L[LLM<br/>生成 SQL]
         G[SQL 守卫<br/>AST / 白名单 / 只读]
         D[(DuckDB<br/>本地分析数据)]
@@ -79,7 +79,7 @@ flowchart LR
 - **数据源管理**：ZIP/CSV/Excel 导入、类型推断、关系编辑、profile 切换/删除/重新导入
 - **数据标准化**：导入时可选择去空格、空字符串转 NULL、数字清洗、日期统一与去重，并预览前后样例
 - **Schema 驱动**：换表只改 `schema.yaml`，不改 Python 代码
-- **RAG 检索**：BM25 粗排 + 标题/类型/关键词重排
+- **RAG 检索**：BM25 + bge-small-zh 向量召回 + RRF 融合 + bge-reranker 重排，支持 `bm25 / hybrid / hybrid_rerank` 三种模式
 - **SQL 安全**：`sqlglot` AST 校验、表白名单、只读执行、超时与行数限制
 - **多轮追问**：保留最近 3 轮上下文，支持「只看 SP 呢」「按月拆开呢」
 - **查询历史**：当前数据源历史、收藏、SQL/错误详情、一键重跑
@@ -89,7 +89,7 @@ flowchart LR
 - **查询审计**：每次请求记录问题、SQL、状态、行数和耗时（审计日志使用独立 SQLite 文件）
 - **失败分析面板**：`/dashboard` 展示成功率、失败原因和最近查询
 - **评测**：Olist 20 题自然语言评测，当前 20/20
-- **测试与 CI**：pytest（16 个测试）+ GitHub Actions
+- **测试与 CI**：pytest（17 个测试）+ GitHub Actions
 - **Docker**：`docker compose up --build` 一条命令启动
 
 ## 目录结构
@@ -120,14 +120,15 @@ talk2query/
 │   ├── make_demo_data.py      # 生成完全虚构的演示数据
 │   ├── build_db.py            # 按 schema 从 CSV/Excel 生成 DuckDB
 │   ├── build_olist_db.py      # 从 Olist archive.zip 构建 DuckDB
-│   ├── knowledge.py           # BM25 + 重排检索
+│   ├── knowledge.py           # BM25 / 混合检索 / 重排调度
+│   ├── vector_retrieval.py    # FastEmbed + FAISS + RRF + cross-encoder
 │   ├── sql_guard.py           # sqlglot AST 只读校验
 │   ├── executor.py            # DuckDB 只读执行
 │   ├── audit.py               # 查询审计日志与统计
 │   ├── llm_adapter.py         # 规则版 / OpenAI 兼容适配器
 │   ├── dashboard.html         # 查询日志与失败分析
 │   ├── requirements.txt
-│   ├── eval/                  # 60 题评测集与准确率脚本
+│   ├── eval/                  # SQL 评测 + 20 题检索评测
 │   └── tests/                 # pytest 单测 + 换表 fixture
 └── data/                      # 本地数据目录（不提交到 Git）
     ├── riyhua_sample.xlsx     # make_demo_data.py 生成的演示数据
@@ -418,6 +419,39 @@ SQL 生成后不会直接执行，必须通过 `backend/sql_guard.py`：
 - 导出 SQL 仍会经过只读校验和白名单检查，不能导出未授权表。
 - 查询历史只显示升级后带 profile 的记录；旧日志没有数据源信息。
 - 当前是本地单用户版本，无登录、权限、审计归档和定时任务。
+
+## 检索评测
+
+```bash
+python backend/eval/evaluate_retrieval.py
+```
+
+对比三种模式：
+
+```text
+bm25
+hybrid          BM25 + 向量 + RRF
+hybrid_rerank   hybrid + bge-reranker
+```
+
+Olist 20 题检索集结果：
+
+| 模式 | hit@5 | hit@3 | MRR |
+|---|---:|---:|---:|
+| BM25 | 20/20 | 19/20 | 0.8958 |
+| Hybrid | 20/20 | 19/20 | 0.9267 |
+| Hybrid + Rerank | 20/20 | 19/20 | 0.9375 |
+
+结论：BM25 在 schema/指标短文本上已经很强；向量召回主要改善排序质量；重排能继续提升 MRR，但会增加延迟，因此保留为可切换模式。
+
+首次使用需要准备 FastEmbed 模型：
+
+```text
+BAAI/bge-small-zh-v1.5
+BAAI/bge-reranker-v2-m3-int8
+```
+
+默认从 HuggingFace 下载；也可以设置 `EMBEDDING_MODEL_PATH` 和 `RERANK_MODEL_PATH` 指向本地模型目录。
 
 ## 测试与评测
 

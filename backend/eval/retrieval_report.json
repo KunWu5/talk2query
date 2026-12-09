@@ -1,0 +1,1024 @@
+{
+  "schema": "backend/schema_olist.yaml",
+  "top_k": 5,
+  "backend": {
+    "available": true,
+    "embedding_model": "BAAI/bge-small-zh-v1.5",
+    "rerank_model": "BAAI/bge-reranker-v2-m3-int8",
+    "faiss": true
+  },
+  "cases": 20,
+  "modes": {
+    "bm25": {
+      "hit_at_5": 1.0,
+      "hit_at_3": 0.95,
+      "mrr": 0.8958,
+      "elapsed_seconds": 0.02,
+      "details": [
+        {
+          "id": "orders",
+          "question": "有效订单总数是多少？",
+          "retrieved": [
+            "订单主表与一对多关系",
+            "订单数",
+            "默认销售额口径",
+            "取消订单",
+            "orders 订单表"
+          ],
+          "relevant": [
+            "订单数",
+            "订单主表与一对多关系"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "gmv",
+          "question": "总销售额（GMV）是多少？",
+          "retrieved": [
+            "默认销售额口径",
+            "实收销售额",
+            "商品销售额",
+            "销售额双口径",
+            "输出列名"
+          ],
+          "relevant": [
+            "默认销售额口径",
+            "实收销售额"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "customers",
+          "question": "客户数是多少？",
+          "retrieved": [
+            "客户数",
+            "客户数口径",
+            "customers 客户表",
+            "默认销售额口径",
+            "客单价"
+          ],
+          "relevant": [
+            "客户数",
+            "客户数口径"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "items_sales",
+          "question": "商品销售额（仅商品价格，不含运费）是多少？",
+          "retrieved": [
+            "商品销售额",
+            "默认销售额口径",
+            "销售额双口径",
+            "products 商品表",
+            "实收销售额"
+          ],
+          "relevant": [
+            "商品销售额"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "aov",
+          "question": "平均客单价是多少？",
+          "retrieved": [
+            "客单价",
+            "平均评分",
+            "平均配送天数",
+            "默认销售额口径",
+            "客户数口径"
+          ],
+          "relevant": [
+            "客单价"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "monthly",
+          "question": "每月的有效订单数和销售额分别是多少？",
+          "retrieved": [
+            "默认销售额口径",
+            "取消订单",
+            "订单数",
+            "销售额双口径",
+            "订单主表与一对多关系"
+          ],
+          "relevant": [
+            "订单数",
+            "实收销售额",
+            "时间与履约"
+          ],
+          "rank": 3
+        },
+        {
+          "id": "state_sales",
+          "question": "各州销售额排行是怎样的？",
+          "retrieved": [
+            "商品销售额",
+            "销售额双口径",
+            "默认销售额口径",
+            "实收销售额",
+            "输出列名"
+          ],
+          "relevant": [
+            "客户表",
+            "实收销售额",
+            "地理口径"
+          ],
+          "rank": 4
+        },
+        {
+          "id": "category_sales",
+          "question": "各品类商品销售额排行是怎样的？",
+          "retrieved": [
+            "商品销售额",
+            "默认销售额口径",
+            "销售额双口径",
+            "products 商品表",
+            "product_category_translation 品类翻译表"
+          ],
+          "relevant": [
+            "商品表",
+            "品类翻译表",
+            "品类名称",
+            "商品销售额"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "payment",
+          "question": "各支付方式的支付金额和笔数是多少？",
+          "retrieved": [
+            "order_payments 支付表",
+            "实收销售额",
+            "表之间的关联方式",
+            "默认销售额口径",
+            "订单主表与一对多关系"
+          ],
+          "relevant": [
+            "支付表",
+            "实收销售额",
+            "销售额双口径"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "review_avg",
+          "question": "平均评价分是多少？",
+          "retrieved": [
+            "平均评分",
+            "order_reviews 评价表",
+            "平均配送天数",
+            "默认销售额口径",
+            "客单价"
+          ],
+          "relevant": [
+            "评价表",
+            "平均评分"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "bad_rate",
+          "question": "差评率是多少？",
+          "retrieved": [
+            "order_reviews 评价表",
+            "默认销售额口径",
+            "平均评分",
+            "延迟交付率",
+            "订单主表与一对多关系"
+          ],
+          "relevant": [
+            "评价表",
+            "平均评分"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "cancel_rate",
+          "question": "取消订单占比是多少？",
+          "retrieved": [
+            "取消订单",
+            "订单主表与一对多关系",
+            "延迟交付率",
+            "订单数",
+            "orders 订单表"
+          ],
+          "relevant": [
+            "取消订单",
+            "订单主表与一对多关系"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "freight",
+          "question": "运费总额是多少？",
+          "retrieved": [
+            "运费",
+            "商品销售额",
+            "默认销售额口径",
+            "销售额双口径",
+            "实收销售额"
+          ],
+          "relevant": [
+            "运费",
+            "商品销售额"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "ontime",
+          "question": "准时交付率是多少？",
+          "retrieved": [
+            "延迟交付率",
+            "默认销售额口径",
+            "订单主表与一对多关系",
+            "order_payments 支付表",
+            "时间与履约"
+          ],
+          "relevant": [
+            "延迟交付率",
+            "时间与履约"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "delivery_days",
+          "question": "平均交付天数是多少？",
+          "retrieved": [
+            "平均配送天数",
+            "平均评分",
+            "延迟交付率",
+            "客户数口径",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "平均配送天数",
+            "时间与履约"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "seller_bad_rate",
+          "question": "至少有 10 条评价的卖家中，差评率最高的是谁？",
+          "retrieved": [
+            "order_reviews 评价表",
+            "sellers 卖家表",
+            "平均评分",
+            "order_items 订单明细表",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "卖家表",
+            "评价表",
+            "平均评分",
+            "订单主表与一对多关系"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "top_seller_reviews",
+          "question": "评价订单数最多的卖家是谁？",
+          "retrieved": [
+            "order_reviews 评价表",
+            "订单数",
+            "order_items 订单明细表",
+            "sellers 卖家表",
+            "订单主表与一对多关系"
+          ],
+          "relevant": [
+            "卖家表",
+            "评价表",
+            "订单主表与一对多关系"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "customer_state_orders",
+          "question": "订单数最多的客户州是哪个？",
+          "retrieved": [
+            "客户数口径",
+            "客户数",
+            "订单数",
+            "customers 客户表",
+            "订单主表与一对多关系"
+          ],
+          "relevant": [
+            "客户表",
+            "订单数",
+            "地理口径"
+          ],
+          "rank": 3
+        },
+        {
+          "id": "category_items",
+          "question": "销量最高的商品品类是什么？",
+          "retrieved": [
+            "products 商品表",
+            "商品销售额",
+            "product_category_translation 品类翻译表",
+            "品类名称",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "商品表",
+            "商品销售额",
+            "品类名称"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "card_share",
+          "question": "信用卡支付金额占比是多少？",
+          "retrieved": [
+            "order_payments 支付表",
+            "实收销售额",
+            "默认销售额口径",
+            "延迟交付率",
+            "订单主表与一对多关系"
+          ],
+          "relevant": [
+            "支付表",
+            "实收销售额",
+            "销售额双口径"
+          ],
+          "rank": 1
+        }
+      ]
+    },
+    "hybrid": {
+      "hit_at_5": 1.0,
+      "hit_at_3": 0.95,
+      "mrr": 0.9267,
+      "elapsed_seconds": 1.47,
+      "details": [
+        {
+          "id": "orders",
+          "question": "有效订单总数是多少？",
+          "retrieved": [
+            "订单主表与一对多关系",
+            "订单数",
+            "默认销售额口径",
+            "客户数口径",
+            "order_items 订单明细表"
+          ],
+          "relevant": [
+            "订单数",
+            "订单主表与一对多关系"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "gmv",
+          "question": "总销售额（GMV）是多少？",
+          "retrieved": [
+            "默认销售额口径",
+            "商品销售额",
+            "实收销售额",
+            "销售额双口径",
+            "输出列名"
+          ],
+          "relevant": [
+            "默认销售额口径",
+            "实收销售额"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "customers",
+          "question": "客户数是多少？",
+          "retrieved": [
+            "客户数",
+            "客户数口径",
+            "customers 客户表",
+            "客单价",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "客户数",
+            "客户数口径"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "items_sales",
+          "question": "商品销售额（仅商品价格，不含运费）是多少？",
+          "retrieved": [
+            "商品销售额",
+            "默认销售额口径",
+            "销售额双口径",
+            "运费",
+            "实收销售额"
+          ],
+          "relevant": [
+            "商品销售额"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "aov",
+          "question": "平均客单价是多少？",
+          "retrieved": [
+            "客单价",
+            "客户数",
+            "平均配送天数",
+            "平均评分",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "客单价"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "monthly",
+          "question": "每月的有效订单数和销售额分别是多少？",
+          "retrieved": [
+            "订单数",
+            "默认销售额口径",
+            "销售额双口径",
+            "实收销售额",
+            "订单主表与一对多关系"
+          ],
+          "relevant": [
+            "订单数",
+            "实收销售额",
+            "时间与履约"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "state_sales",
+          "question": "各州销售额排行是怎样的？",
+          "retrieved": [
+            "商品销售额",
+            "默认销售额口径",
+            "输出列名",
+            "销售额双口径",
+            "实收销售额"
+          ],
+          "relevant": [
+            "客户表",
+            "实收销售额",
+            "地理口径"
+          ],
+          "rank": 5
+        },
+        {
+          "id": "category_sales",
+          "question": "各品类商品销售额排行是怎样的？",
+          "retrieved": [
+            "商品销售额",
+            "默认销售额口径",
+            "销售额双口径",
+            "products 商品表",
+            "输出列名"
+          ],
+          "relevant": [
+            "商品表",
+            "品类翻译表",
+            "品类名称",
+            "商品销售额"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "payment",
+          "question": "各支付方式的支付金额和笔数是多少？",
+          "retrieved": [
+            "order_payments 支付表",
+            "实收销售额",
+            "默认销售额口径",
+            "销售额双口径",
+            "订单主表与一对多关系"
+          ],
+          "relevant": [
+            "支付表",
+            "实收销售额",
+            "销售额双口径"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "review_avg",
+          "question": "平均评价分是多少？",
+          "retrieved": [
+            "平均评分",
+            "order_reviews 评价表",
+            "平均配送天数",
+            "客单价",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "评价表",
+            "平均评分"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "bad_rate",
+          "question": "差评率是多少？",
+          "retrieved": [
+            "order_reviews 评价表",
+            "平均评分",
+            "延迟交付率",
+            "默认销售额口径",
+            "取消订单"
+          ],
+          "relevant": [
+            "评价表",
+            "平均评分"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "cancel_rate",
+          "question": "取消订单占比是多少？",
+          "retrieved": [
+            "取消订单",
+            "订单主表与一对多关系",
+            "订单数",
+            "延迟交付率",
+            "orders 订单表"
+          ],
+          "relevant": [
+            "取消订单",
+            "订单主表与一对多关系"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "freight",
+          "question": "运费总额是多少？",
+          "retrieved": [
+            "运费",
+            "商品销售额",
+            "销售额双口径",
+            "默认销售额口径",
+            "实收销售额"
+          ],
+          "relevant": [
+            "运费",
+            "商品销售额"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "ontime",
+          "question": "准时交付率是多少？",
+          "retrieved": [
+            "延迟交付率",
+            "实收销售额",
+            "时间与履约",
+            "默认销售额口径",
+            "order_payments 支付表"
+          ],
+          "relevant": [
+            "延迟交付率",
+            "时间与履约"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "delivery_days",
+          "question": "平均交付天数是多少？",
+          "retrieved": [
+            "平均配送天数",
+            "延迟交付率",
+            "默认销售额口径",
+            "实收销售额",
+            "平均评分"
+          ],
+          "relevant": [
+            "平均配送天数",
+            "时间与履约"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "seller_bad_rate",
+          "question": "至少有 10 条评价的卖家中，差评率最高的是谁？",
+          "retrieved": [
+            "order_reviews 评价表",
+            "平均评分",
+            "默认销售额口径",
+            "sellers 卖家表",
+            "客单价"
+          ],
+          "relevant": [
+            "卖家表",
+            "评价表",
+            "平均评分",
+            "订单主表与一对多关系"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "top_seller_reviews",
+          "question": "评价订单数最多的卖家是谁？",
+          "retrieved": [
+            "order_reviews 评价表",
+            "订单数",
+            "order_items 订单明细表",
+            "订单主表与一对多关系",
+            "sellers 卖家表"
+          ],
+          "relevant": [
+            "卖家表",
+            "评价表",
+            "订单主表与一对多关系"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "customer_state_orders",
+          "question": "订单数最多的客户州是哪个？",
+          "retrieved": [
+            "客户数口径",
+            "客户数",
+            "订单数",
+            "订单主表与一对多关系",
+            "customers 客户表"
+          ],
+          "relevant": [
+            "客户表",
+            "订单数",
+            "地理口径"
+          ],
+          "rank": 3
+        },
+        {
+          "id": "category_items",
+          "question": "销量最高的商品品类是什么？",
+          "retrieved": [
+            "商品销售额",
+            "products 商品表",
+            "默认销售额口径",
+            "product_category_translation 品类翻译表",
+            "品类名称"
+          ],
+          "relevant": [
+            "商品表",
+            "商品销售额",
+            "品类名称"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "card_share",
+          "question": "信用卡支付金额占比是多少？",
+          "retrieved": [
+            "实收销售额",
+            "默认销售额口径",
+            "order_payments 支付表",
+            "销售额双口径",
+            "商品销售额"
+          ],
+          "relevant": [
+            "支付表",
+            "实收销售额",
+            "销售额双口径"
+          ],
+          "rank": 1
+        }
+      ]
+    },
+    "hybrid_rerank": {
+      "hit_at_5": 1.0,
+      "hit_at_3": 0.95,
+      "mrr": 0.9375,
+      "elapsed_seconds": 15.94,
+      "details": [
+        {
+          "id": "orders",
+          "question": "有效订单总数是多少？",
+          "retrieved": [
+            "订单数",
+            "订单主表与一对多关系",
+            "客户数口径",
+            "order_items 订单明细表",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "订单数",
+            "订单主表与一对多关系"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "gmv",
+          "question": "总销售额（GMV）是多少？",
+          "retrieved": [
+            "实收销售额",
+            "默认销售额口径",
+            "商品销售额",
+            "销售额双口径",
+            "输出列名"
+          ],
+          "relevant": [
+            "默认销售额口径",
+            "实收销售额"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "customers",
+          "question": "客户数是多少？",
+          "retrieved": [
+            "客户数",
+            "客户数口径",
+            "客单价",
+            "customers 客户表",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "客户数",
+            "客户数口径"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "items_sales",
+          "question": "商品销售额（仅商品价格，不含运费）是多少？",
+          "retrieved": [
+            "商品销售额",
+            "销售额双口径",
+            "默认销售额口径",
+            "实收销售额",
+            "运费"
+          ],
+          "relevant": [
+            "商品销售额"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "aov",
+          "question": "平均客单价是多少？",
+          "retrieved": [
+            "客单价",
+            "平均配送天数",
+            "平均评分",
+            "客户数",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "客单价"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "monthly",
+          "question": "每月的有效订单数和销售额分别是多少？",
+          "retrieved": [
+            "实收销售额",
+            "销售额双口径",
+            "订单数",
+            "默认销售额口径",
+            "订单主表与一对多关系"
+          ],
+          "relevant": [
+            "订单数",
+            "实收销售额",
+            "时间与履约"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "state_sales",
+          "question": "各州销售额排行是怎样的？",
+          "retrieved": [
+            "销售额双口径",
+            "商品销售额",
+            "输出列名",
+            "实收销售额",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "客户表",
+            "实收销售额",
+            "地理口径"
+          ],
+          "rank": 4
+        },
+        {
+          "id": "category_sales",
+          "question": "各品类商品销售额排行是怎样的？",
+          "retrieved": [
+            "商品销售额",
+            "销售额双口径",
+            "默认销售额口径",
+            "products 商品表",
+            "输出列名"
+          ],
+          "relevant": [
+            "商品表",
+            "品类翻译表",
+            "品类名称",
+            "商品销售额"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "payment",
+          "question": "各支付方式的支付金额和笔数是多少？",
+          "retrieved": [
+            "实收销售额",
+            "销售额双口径",
+            "order_payments 支付表",
+            "默认销售额口径",
+            "订单主表与一对多关系"
+          ],
+          "relevant": [
+            "支付表",
+            "实收销售额",
+            "销售额双口径"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "review_avg",
+          "question": "平均评价分是多少？",
+          "retrieved": [
+            "平均评分",
+            "order_reviews 评价表",
+            "平均配送天数",
+            "客单价",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "评价表",
+            "平均评分"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "bad_rate",
+          "question": "差评率是多少？",
+          "retrieved": [
+            "平均评分",
+            "延迟交付率",
+            "取消订单",
+            "order_reviews 评价表",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "评价表",
+            "平均评分"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "cancel_rate",
+          "question": "取消订单占比是多少？",
+          "retrieved": [
+            "取消订单",
+            "延迟交付率",
+            "订单数",
+            "订单主表与一对多关系",
+            "orders 订单表"
+          ],
+          "relevant": [
+            "取消订单",
+            "订单主表与一对多关系"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "freight",
+          "question": "运费总额是多少？",
+          "retrieved": [
+            "运费",
+            "商品销售额",
+            "销售额双口径",
+            "实收销售额",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "运费",
+            "商品销售额"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "ontime",
+          "question": "准时交付率是多少？",
+          "retrieved": [
+            "延迟交付率",
+            "时间与履约",
+            "实收销售额",
+            "默认销售额口径",
+            "order_payments 支付表"
+          ],
+          "relevant": [
+            "延迟交付率",
+            "时间与履约"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "delivery_days",
+          "question": "平均交付天数是多少？",
+          "retrieved": [
+            "平均配送天数",
+            "延迟交付率",
+            "实收销售额",
+            "平均评分",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "平均配送天数",
+            "时间与履约"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "seller_bad_rate",
+          "question": "至少有 10 条评价的卖家中，差评率最高的是谁？",
+          "retrieved": [
+            "order_reviews 评价表",
+            "平均评分",
+            "sellers 卖家表",
+            "客单价",
+            "默认销售额口径"
+          ],
+          "relevant": [
+            "卖家表",
+            "评价表",
+            "平均评分",
+            "订单主表与一对多关系"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "top_seller_reviews",
+          "question": "评价订单数最多的卖家是谁？",
+          "retrieved": [
+            "订单数",
+            "order_reviews 评价表",
+            "订单主表与一对多关系",
+            "order_items 订单明细表",
+            "sellers 卖家表"
+          ],
+          "relevant": [
+            "卖家表",
+            "评价表",
+            "订单主表与一对多关系"
+          ],
+          "rank": 2
+        },
+        {
+          "id": "customer_state_orders",
+          "question": "订单数最多的客户州是哪个？",
+          "retrieved": [
+            "customers 客户表",
+            "客户数",
+            "订单数",
+            "客户数口径",
+            "订单主表与一对多关系"
+          ],
+          "relevant": [
+            "客户表",
+            "订单数",
+            "地理口径"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "category_items",
+          "question": "销量最高的商品品类是什么？",
+          "retrieved": [
+            "商品销售额",
+            "products 商品表",
+            "默认销售额口径",
+            "product_category_translation 品类翻译表",
+            "品类名称"
+          ],
+          "relevant": [
+            "商品表",
+            "商品销售额",
+            "品类名称"
+          ],
+          "rank": 1
+        },
+        {
+          "id": "card_share",
+          "question": "信用卡支付金额占比是多少？",
+          "retrieved": [
+            "实收销售额",
+            "销售额双口径",
+            "商品销售额",
+            "默认销售额口径",
+            "order_payments 支付表"
+          ],
+          "relevant": [
+            "支付表",
+            "实收销售额",
+            "销售额双口径"
+          ],
+          "rank": 1
+        }
+      ]
+    }
+  }
+}

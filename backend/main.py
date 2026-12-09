@@ -21,6 +21,7 @@ from .audit import (
 )
 from .build_db import build as build_database
 from .cleaning import normalize_options, preview_csv
+from .vector_retrieval import status as retrieval_status
 from .data_quality import run_quality
 from .export import content_disposition, csv_stream, prepare_export
 from .executor import execute
@@ -113,7 +114,12 @@ class CleanPreviewRequest(BaseModel):
 
 @app.get("/health")
 def health() -> Dict:
-    return {"status": "ok", "adapter": type(adapter).__name__, "tables": table_names()}
+    return {
+        "status": "ok",
+        "adapter": type(adapter).__name__,
+        "tables": table_names(),
+        "retrieval": retrieval_status(),
+    }
 
 
 @app.get("/api/schema")
