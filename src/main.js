@@ -165,7 +165,7 @@ function renderSummary(text, rows) {
 
   if (!rows || !rows.length) {
     lead.textContent = '没有返回数据。';
-    hl.innerHTML = '<div class="summary-placeholder">暂无数据</div>';
+    hl.innerHTML = '';
     notes.textContent = text || '可以换一种问法再试。';
     return;
   }
@@ -923,8 +923,8 @@ function resetPanels() {
   $('ragCount').textContent = '0 条';
   $('sqlBox').classList.add('hidden');
   $('sqlBox').textContent = '';
-  $('summaryLead').textContent = '提问后自动生成关键结论。';
-  $('summaryHighlights').innerHTML = '<div class="summary-placeholder">暂无数据</div>';
+  $('summaryLead').textContent = '';
+  $('summaryHighlights').innerHTML = '';
   $('summaryNotes').textContent = '';
   $('resultTable').querySelector('thead').innerHTML = '';
   $('resultTable').querySelector('tbody').innerHTML = '';
