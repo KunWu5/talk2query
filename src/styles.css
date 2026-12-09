@@ -56,9 +56,9 @@ pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:15px;margin:0;ov
 table{border-collapse:collapse;width:100%;font-size:15px}th,td{border:1px solid #e5e7eb;padding:10px 14px;text-align:left;white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis}th{background:#f8fafc;position:sticky;top:0;font-size:14px}
 .tablewrap{max-height:calc(100vh - 500px);min-height:200px;overflow:auto;border:1px solid var(--line);border-radius:8px}
 .summary{font-size:15px;line-height:1.8;min-height:40px;white-space:pre-wrap}
-.summary-kicker{font-size:13px;letter-spacing:.08em;color:#9ca3af;text-transform:uppercase;margin-bottom:6px}
+.summary-kicker{font-size:13px;letter-spacing:.06em;color:#64748b;text-transform:uppercase;margin-bottom:6px;font-weight:600}
 .summary-lead{font-size:18px;line-height:1.75;font-weight:600;color:#111827;margin-bottom:22px}
-.summary-section-title{font-size:13px;color:#9ca3af;letter-spacing:.06em;margin:22px 0 11px;font-weight:600}
+.summary-section-title{font-size:13px;color:#64748b;letter-spacing:.06em;margin:22px 0 11px;font-weight:600}
 .summary-highlights{display:flex;flex-direction:column;gap:13px}
 .summary-placeholder{font-size:14px;color:#9ca3af}
 .hl-row{min-width:0}
