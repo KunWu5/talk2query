@@ -17,7 +17,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 select{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff;font-size:15px}
 .layout{display:grid;grid-template-columns:var(--sidebar-w) minmax(0,1fr) 420px;gap:18px;padding:var(--page-pad);width:100%;max-width:1900px;margin:0 auto;min-height:calc(100vh - 76px);align-items:stretch}
 .sidebar{display:flex;flex-direction:column;gap:16px;min-width:0}
-.sidebar .card:last-child{flex:1}
+.sidebar .card:last-child{flex:none}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
 .main-card,.summary-card{display:flex;flex-direction:column;min-width:0}
 .main-card .pad{flex:1}
