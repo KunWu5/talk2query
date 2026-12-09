@@ -947,10 +947,23 @@ async function loadMeta() {
     setBackendStatus(`后端已连接 · ${health.adapter}`, true);
     const tables = (health.tables || []).join('、') || '无';
     const db = schema.config?.database?.path || '未知';
+    const profileMatch = db.match(/profiles[\\/]([^\\/]+)/);
+    const profile = profileMatch ? profileMatch[1] : '默认';
+    const dbName = db.split(/[\\/]/).pop() || db;
+    const retrieval = health.retrieval || {};
+    const cacheInfo = health.cache || {};
+    const retrievalText = retrieval.available ? 'BM25 + 向量 + RRF + 重排' : 'BM25';
+    const cacheText = cacheInfo.backend === 'redis' ? 'Redis' : '进程内';
     $('dataMeta').innerHTML =
-      `<b>数据表</b>：${tables}<br>` +
+      `<b>数据源</b>：${profile}<br>` +
+      `<b>数据表</b>：${(health.tables || []).length} 张 · ${tables}<br>` +
       `<b>知识库</b>：${(schema.knowledge || []).length} 条<br>` +
-      `<b>数据库</b>：${db}`;
+      `<b>数据库</b>：<span class="meta-path" title="${db}">${dbName}</span><br>` +
+      `<b>适配器</b>：${health.adapter || '未知'}<br>` +
+      `<b>检索</b>：${retrievalText}<br>` +
+      `<b>缓存</b>：${cacheText}<br>` +
+      `<b>SQL 安全</b>：只读 / AST 白名单<br>` +
+      `<b>字段校验</b>：已启用`;
 
     const examples = schema.config?.examples || [];
     const box = $('examples');
