@@ -91,6 +91,7 @@ flowchart LR
 - **字段存在性校验**：生成 SQL 前检查问题中的支付方式、品类、卖家、评价等概念；当前数据源缺字段时直接提示，不静默替换成其他维度
 - **流式与缓存**：`/api/ask/stream` SSE 推送阶段状态和结果；Redis 查询缓存，未配置 Redis 时自动降级为进程内 TTL 缓存
 - **可观测性**：审计记录缓存命中、首 token 延迟、总时延、token 估算和成本，`/dashboard` 展示平均/P95 时延与缓存命中率
+- **结果口径来源**：结果页可展开查看本次使用的表、关键过滤条件和命中的指标/规则，数据来自本次 SQL 与 RAG 文档
 - **SQL 安全**：`sqlglot` AST 校验、表白名单、只读执行、超时与行数限制
 - **多轮追问**：保留最近 3 轮上下文，支持「只看 SP 呢」「按月拆开呢」
 - **查询历史**：当前数据源历史、收藏、SQL/错误详情、一键重跑
@@ -99,8 +100,8 @@ flowchart LR
 - **结果解读**：按「事实 / 业务发现 / 验证建议」三段输出，业务发现不只复述最高/最低，而是指出集中度、结构差异或风险，并明确提示需要补充的数据
 - **查询审计**：每次请求记录问题、SQL、状态、行数和耗时（审计日志使用独立 SQLite 文件）
 - **失败分析面板**：`/dashboard` 展示成功率、失败原因和最近查询
-- **评测**：Olist 20 题自然语言评测，当前 20/20
-- **测试与 CI**：pytest（23 个测试）+ GitHub Actions
+- **评测**：规则适配器 60 题、DeepSeek Olist 30 题（28/30）、检索 20 题；三套口径见「测试与评测」
+- **测试与 CI**：pytest（24 个测试）+ GitHub Actions
 - **Docker**：`docker compose up --build` 一条命令启动
 
 ## 目录结构
@@ -133,6 +134,7 @@ talk2query/
 │   ├── build_olist_db.py      # 从 Olist archive.zip 构建 DuckDB
 │   ├── knowledge.py           # BM25 / 混合检索 / 重排调度
 │   ├── query_guard.py         # 问题与 schema 字段存在性校验
+│   ├── query_context.py       # 结果页口径来源提取
 │   ├── cache.py               # Redis / 进程内查询缓存
 │   ├── vector_retrieval.py    # FastEmbed + FAISS + RRF + cross-encoder
 │   ├── sql_guard.py           # sqlglot AST 只读校验
@@ -510,9 +512,39 @@ BAAI/bge-reranker-v2-m3-int8
 
 ## 测试与评测
 
+三套评测口径不能混：
+
+| 评测 | 被测对象 | 题量 | 判定方式 | 成绩 |
+|---|---|---:|---|---|
+| 规则适配器 | `RuleBasedAdapter` | 60 | 模板匹配 / AST 等价 | 60/60 |
+| Olist SQL | DeepSeek API（`deepseek-chat`） | 30 | DuckDB 执行结果比对 | 28/30 |
+| 检索 | BM25 / Hybrid / Hybrid+Rerank | 20 | hit@5 / MRR | 见「检索评测」 |
+
+说明：
+
+```text
+60/60 是规则适配器在模板改写句上的成绩，不代表真实 LLM 效果。
+Olist 30 题是 DeepSeek API 的真实模型评测，不是本地模型。
+```
+
+Olist 真实模型报告：
+
+```text
+eval/olist_deepseek_30_report.md
+eval/olist_deepseek_30_result.json
+```
+
+运行：
+
 ```bash
 pytest -q backend/tests
 python backend/eval/evaluate.py
+```
+
+```bash
+# 30 题 Olist 评测（需先切到 olist profile）
+python eval/olist_smoke.py --db data/profiles/olist/data.duckdb
+python eval/olist_eval.py
 ```
 
 评测指标：

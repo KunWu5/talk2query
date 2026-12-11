@@ -74,6 +74,7 @@ class Cache:
 
 def make_key(question: str, context: list, profile: str, schema_path: str) -> str:
     payload = json.dumps({
+        "v": 2,
         "question": question.strip(),
         "context": context[-3:],
         "profile": profile,

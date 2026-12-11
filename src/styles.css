@@ -87,6 +87,11 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{border:1px solid 
 .status.ok{color:#6ee7b7;border-color:#065f46;background:#064e3b}
 .status.err{color:#fca5a5;border-color:#7f1d1d;background:#450a0a}
 code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:14px}
+.source-info{margin-top:10px;border:1px solid #e5e7eb;border-radius:8px;background:#fafafa;font-size:12.5px;color:#64748b}
+.source-info summary{cursor:pointer;padding:8px 10px;font-weight:600;color:#475569}
+.source-info-body{padding:0 10px 9px;line-height:1.7}
+.source-info-body b{color:#374151}
+.source-info-body code{font-size:11.5px;white-space:normal;overflow-wrap:anywhere}
 #resultTable{width:100%}
 #resultTable th.num,#resultTable td.num{text-align:left;font-variant-numeric:tabular-nums}
 td.empty{color:#9ca3af;font-style:italic}

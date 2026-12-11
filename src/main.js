@@ -264,6 +264,28 @@ function renderSummary(text, rows) {
   }
 }
 
+function renderSourceInfo(info) {
+  const box = $('sourceInfo');
+  const body = $('sourceInfoBody');
+  if (!box || !body) return;
+  const tables = info?.tables || [];
+  const filter = info?.filter || '';
+  const sources = [...(info?.metrics || []), ...(info?.rules || [])];
+  if (!tables.length && !filter && !sources.length) {
+    box.classList.add('hidden');
+    body.innerHTML = '';
+    return;
+  }
+  let html = '';
+  if (tables.length) html += `<div><b>使用表</b>：${tables.map(escapeHtml).join('、')}</div>`;
+  if (filter) html += `<div><b>关键过滤</b>：<code>${escapeHtml(filter)}</code></div>`;
+  if (sources.length) {
+    html += `<div><b>口径来源</b>：${sources.map(x => `${escapeHtml(x.title)}：${escapeHtml(x.text)}`).join('；')}</div>`;
+  }
+  body.innerHTML = html;
+  box.classList.remove('hidden');
+}
+
 function fillResult(data) {
   lastRows = data.rows || [];
   lastQuestion = data.question || $('question').value.trim() || 'query_result';
@@ -277,6 +299,7 @@ function fillResult(data) {
   $('copyRows').disabled = !lastRows.length;
   $('downloadCsv').disabled = !lastRows.length;
   renderSummary(data.summary || '', lastRows);
+  renderSourceInfo(data.source_info);
 }
 
 function resultFields() {
@@ -925,6 +948,10 @@ function resetPanels() {
   $('sqlBox').textContent = '';
   $('summaryLead').textContent = '';
   $('summaryHighlights').innerHTML = '';
+  if ($('sourceInfo')) {
+    $('sourceInfo').classList.add('hidden');
+    $('sourceInfoBody').innerHTML = '';
+  }
   $('summaryNotes').textContent = '';
   $('resultTable').querySelector('thead').innerHTML = '';
   $('resultTable').querySelector('tbody').innerHTML = '';

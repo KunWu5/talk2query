@@ -24,6 +24,7 @@ from .audit import (
 from .build_db import build as build_database
 from .cache import cache, make_key
 from .cleaning import normalize_options, preview_csv
+from .query_context import build_source_info
 from .query_guard import check_question
 from .vector_retrieval import status as retrieval_status
 from .data_quality import run_quality
@@ -566,6 +567,7 @@ def ask(req: AskRequest) -> Dict:
             "row_count": len(rows),
             "rows": rows,
             "summary": summary,
+            "source_info": build_source_info(sql, docs),
         }
         cache.set(key, payload)
         finish_query(log_id, question, sql, "success", rows=len(rows),
@@ -653,6 +655,7 @@ async def ask_stream(req: AskRequest):
                 "row_count": len(rows),
                 "rows": rows,
                 "summary": summary,
+                "source_info": build_source_info(sql, docs),
                 "cached": False,
             }
             tokens = _tokens(question, " ".join(d.get("text", "") for d in docs), sql, summary)

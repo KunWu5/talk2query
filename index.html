@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
   <title>语询 Talk2Query</title>
-  <link rel="stylesheet" href="./src/styles.css?v=20261209i" />
+  <link rel="stylesheet" href="./src/styles.css?v=20261211a" />
 </head>
 <body>
   <header>
@@ -64,6 +64,10 @@
         <div class="block">
           <div class="block-title"><span>② 生成的 SQL</span><button id="copySql" style="padding:3px 8px;font-size:11px">复制</button></div>
           <pre id="sqlBox" class="hidden"></pre>
+          <details id="sourceInfo" class="source-info hidden">
+            <summary>口径说明</summary>
+            <div id="sourceInfoBody" class="source-info-body"></div>
+          </details>
         </div>
         <div class="block">
           <div class="block-title">
@@ -246,6 +250,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261209i"></script>
+  <script type="module" src="./src/main.js?v=20261211d"></script>
 </body>
 </html>

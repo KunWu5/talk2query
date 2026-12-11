@@ -71,6 +71,26 @@ CASES: List[Dict[str, Any]] = [
      "num": 1, "sql": f"SELECT COALESCE(t.product_category_name_english, p.product_category_name) AS 品类, COUNT(*) AS 销量 FROM order_items oi JOIN orders o USING(order_id) JOIN products p USING(product_id) LEFT JOIN product_category_name_translation t USING(product_category_name) WHERE {VALID} GROUP BY 1 ORDER BY 销量 DESC", "label": 0},
     {"id": "card_share", "kind": "scalar", "question": "信用卡支付金额占比是多少？",
      "sql": f"SELECT SUM(CASE WHEN payment_type='credit_card' THEN payment_value ELSE 0 END) * 1.0 / SUM(payment_value) AS 信用卡支付占比 FROM order_payments p JOIN orders o USING(order_id) WHERE {VALID}", "tol": 0.005},
+    {"id": "monthly_2018", "kind": "rows", "question": "2018 年各月的有效订单数和销售额分别是多少？",
+     "sql": f"SELECT strftime(o.order_purchase_timestamp, '%Y-%m') AS 月份, COUNT(DISTINCT o.order_id) AS 订单数, ROUND(SUM(p.payment_value), 2) AS 销售额 FROM orders o JOIN order_payments p USING(order_id) WHERE {VALID} AND o.order_purchase_timestamp >= TIMESTAMP '2018-01-01' AND o.order_purchase_timestamp < TIMESTAMP '2019-01-01' GROUP BY 1 ORDER BY 1", "rows": 10},
+    {"id": "top_states_2018h1", "kind": "top", "question": "2018 年上半年销售额最高的 5 个州是哪些？",
+     "num": 1, "sql": f"SELECT c.customer_state AS 州, ROUND(SUM(p.payment_value), 2) AS 销售额 FROM orders o JOIN customers c USING(customer_id) JOIN order_payments p USING(order_id) WHERE {VALID} AND o.order_purchase_timestamp >= TIMESTAMP '2018-01-01' AND o.order_purchase_timestamp < TIMESTAMP '2018-07-01' GROUP BY 1 ORDER BY 销售额 DESC LIMIT 5", "label": 0},
+    {"id": "payment_avg", "kind": "top", "question": "各支付方式的平均支付金额是多少？",
+     "num": 1, "sql": f"SELECT p.payment_type AS 支付方式, ROUND(AVG(p.payment_value), 2) AS 平均支付金额 FROM order_payments p JOIN orders o USING(order_id) WHERE {VALID} GROUP BY 1 ORDER BY 平均支付金额 DESC", "label": 0},
+    {"id": "top_orders", "kind": "top", "question": "支付金额最高的 10 个订单分别是多少？",
+     "num": 1, "sql": f"SELECT p.order_id AS 订单号, ROUND(SUM(p.payment_value), 2) AS 支付金额 FROM order_payments p JOIN orders o USING(order_id) WHERE {VALID} GROUP BY 1 ORDER BY 支付金额 DESC LIMIT 10", "label": 0},
+    {"id": "category_order_count", "kind": "top", "question": "各商品品类的订单数分别是多少？",
+     "num": 1, "sql": f"SELECT COALESCE(t.product_category_name_english, p.product_category_name, 'unknown') AS 品类, COUNT(DISTINCT o.order_id) AS 订单数 FROM order_items oi JOIN orders o USING(order_id) JOIN products p USING(product_id) LEFT JOIN product_category_translation t USING(product_category_name) WHERE {VALID} GROUP BY 1 ORDER BY 订单数 DESC", "label": 0},
+    {"id": "items_per_order", "kind": "scalar", "question": "平均每个订单包含多少件商品？",
+     "sql": f"SELECT COUNT(*) * 1.0 / COUNT(DISTINCT o.order_id) AS 平均每单商品件数 FROM order_items oi JOIN orders o USING(order_id) WHERE {VALID}", "tol": 0.01},
+    {"id": "state_avg_order", "kind": "top", "question": "各州客户的平均订单金额是多少？",
+     "num": 1, "sql": f"SELECT c.customer_state AS 州, ROUND(SUM(p.payment_value) / COUNT(DISTINCT o.order_id), 2) AS 平均订单金额 FROM orders o JOIN customers c USING(customer_id) JOIN order_payments p USING(order_id) WHERE {VALID} GROUP BY 1 ORDER BY 平均订单金额 DESC", "label": 0},
+    {"id": "low_review_payment", "kind": "scalar", "question": "评价分最低的 10 个订单，平均支付金额是多少？",
+     "sql": f"WITH low AS (SELECT order_id, AVG(review_score) AS rs FROM order_reviews GROUP BY 1 ORDER BY rs ASC LIMIT 10) SELECT ROUND(AVG(p.payment_value), 2) AS 平均支付金额 FROM low JOIN order_payments p USING(order_id) JOIN orders o USING(order_id) WHERE {VALID}", "tol": 0.01},
+    {"id": "seller_sales_top", "kind": "top", "question": "销售额最高的 10 个卖家是哪些？",
+     "num": 1, "sql": f"SELECT s.seller_id AS 卖家ID, ROUND(SUM(oi.price), 2) AS 销售额 FROM order_items oi JOIN orders o USING(order_id) JOIN sellers s USING(seller_id) WHERE {VALID} GROUP BY 1 ORDER BY 销售额 DESC LIMIT 10", "label": 0},
+    {"id": "category_share_2018", "kind": "top", "question": "2018 年各品类的商品销售额占比是多少？",
+     "num": 1, "sql": f"WITH base AS (SELECT COALESCE(t.product_category_name_english, p.product_category_name, 'unknown') AS 品类, SUM(oi.price) AS 销售额 FROM order_items oi JOIN orders o USING(order_id) JOIN products p USING(product_id) LEFT JOIN product_category_translation t USING(product_category_name) WHERE {VALID} AND o.order_purchase_timestamp >= TIMESTAMP '2018-01-01' AND o.order_purchase_timestamp < TIMESTAMP '2019-01-01' GROUP BY 1), total AS (SELECT SUM(销售额) AS 总额 FROM base) SELECT 品类, ROUND(销售额 / 总额, 4) AS 销售额占比 FROM base, total ORDER BY 销售额占比 DESC", "label": 0, "tol": 0.01},
 ]
 
 
@@ -138,6 +158,23 @@ def check(case: Dict[str, Any], ref_rows: List[tuple], answer: Dict[str, Any]) -
     return ok, f"期望 {expected:.4f}，实际 {got:.4f}"
 
 
+FAILURE_TYPES = ["选错表", "口径错", "聚合错", "时间范围错", "语法或执行失败"]
+
+
+def classify_failure(case: Dict[str, Any], answer: Dict[str, Any], detail: str) -> str:
+    """按固定五类归类；只用于评测报告，不影响打分。"""
+    text = f"{detail} {answer.get('error', '')}".lower()
+    if any(k in text for k in ("binder error", "parser error", "syntax", "ambiguous")):
+        return "语法或执行失败"
+    if any(k in text for k in ("does not exist", "no such table", "not found")):
+        return "选错表"
+    if any(k in text for k in ("时间", "月份", "日期", "行，期望")):
+        return "时间范围错"
+    if any(k in text for k in ("count", "avg", "sum", "聚合")):
+        return "聚合错"
+    return "口径错"
+
+
 def smoke_check(db_path: str | None = None) -> List[Dict[str, Any]]:
     """建库后逐条试运行参考 SQL，先定位表名/语法问题，不调用 API。"""
     path = db_path or DB
@@ -167,6 +204,7 @@ def main() -> None:
     db = duckdb.connect(DB, read_only=True)
     passed = 0
     failed: List[str] = []
+    failure_categories = {name: 0 for name in FAILURE_TYPES}
     results = []
     for i, case in enumerate(CASES, 1):
         t0 = time.time()
@@ -177,13 +215,17 @@ def main() -> None:
         except Exception as exc:
             answer, ok, detail = {}, False, f"请求异常：{exc}"
         elapsed = time.time() - t0
+        category = ""
         if ok:
             passed += 1
         else:
             failed.append(case["id"])
+            category = classify_failure(case, answer, detail)
+            failure_categories[category] += 1
         results.append({
             "id": case["id"], "question": case["question"], "ok": ok,
             "detail": detail, "elapsed": round(elapsed, 2),
+            "failure_category": category,
             "sql": (answer.get("sql") or "")[:500],
         })
         print(f"[{'PASS' if ok else 'FAIL'}] {i:02d} {case['id']}: {detail}  ({elapsed:.1f}s)")
@@ -191,7 +233,10 @@ def main() -> None:
     print(f"通过 {passed}/{len(CASES)}")
     if failed:
         print("失败：" + "、".join(failed))
-    print(json.dumps({"passed": passed, "total": len(CASES), "failed": failed, "results": results}, ensure_ascii=False, indent=2))
+    print(json.dumps({
+        "passed": passed, "total": len(CASES), "failed": failed,
+        "failure_categories": failure_categories, "results": results,
+    }, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
