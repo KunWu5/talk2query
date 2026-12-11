@@ -14,7 +14,7 @@
   → LLM 生成 SQL
   → AST 级只读校验
   → DuckDB 执行
-  → 结果表格 + 自然语言总结
+  → SSE 阶段事件 + 结果表格 + 自然语言总结
 ```
 
 前端只负责展示，不直接连数据库、不直接调模型。
@@ -83,7 +83,7 @@ flowchart LR
 
 ## 功能
 
-- **全栈链路**：浏览器 → FastAPI `/api/ask` → DuckDB → 结果返回
+- **全栈链路**：浏览器 → FastAPI `/api/ask` 或 `/api/ask/stream` → DuckDB → 结果返回
 - **数据源管理**：ZIP/CSV/Excel 导入、类型推断、关系编辑、profile 切换/删除/重新导入
 - **数据标准化**：导入时可选择去空格、空字符串转 NULL、数字清洗、日期统一与去重，并预览前后样例
 - **Schema 驱动**：换表只改 `schema.yaml`，不改 Python 代码
@@ -193,7 +193,7 @@ docker compose up --build
 ```
 
 镜像启动时会检查 `data/riyhua.duckdb`，没有则自动生成演示数据。  
-`docker-compose.yml` 会把 `./data` 挂载到容器，页面导入的 profile 会保存在本机，重启不丢。  
+`docker-compose.yml` 会同时启动应用和 Redis，并把 `./data` 挂载到容器；页面导入的 profile 会保存在本机，重启不丢。  
 打开 <http://localhost:8000>，导入功能也在同一个页面完成，不需要另开端口。
 
 需要接入模型时，复制 `.env.example` 为 `.env`，填入 `LLM_PROVIDER=openai` 和对应配置，再重新启动 Compose。
@@ -215,7 +215,7 @@ docker compose up --build
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/health` | 健康检查，返回适配器与表名 |
+| GET | `/health` | 健康检查，返回适配器、表名、检索与缓存状态 |
 | GET | `/api/schema` | 表结构、知识库、schema 配置 |
 | POST | `/api/ask` | 输入 `{"question": "..."}`，返回 RAG 片段、SQL、结果、总结 |
 | POST | `/api/ask/stream` | 同 `/api/ask`，SSE 流式返回阶段状态、SQL、摘要和最终结果 |
@@ -432,6 +432,8 @@ SQL 生成后不会直接执行，必须通过 `backend/sql_guard.py`：
 - `/api/export` 默认最多 200 万行、60 秒；超过上限会报错，不会静默截断。
 - 导出 SQL 仍会经过只读校验和白名单检查，不能导出未授权表。
 - 查询历史只显示升级后带 profile 的记录；旧日志没有数据源信息。
+- SSE 的 `summary_delta` 目前按句分块推送，不是模型 token 级流式。
+- 缓存默认是单实例 Redis / 进程内 TTL，没有做集群和分布式失效。
 - 当前是本地单用户版本，无登录、权限、审计归档和定时任务。
 
 ## 流式输出与可观测性
