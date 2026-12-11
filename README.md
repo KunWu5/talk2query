@@ -345,6 +345,12 @@ data/olist.duckdb
 data/olist_csv/*.csv
 ```
 
+建库后可以先单独跑参考 SQL 冒烟检查：
+
+```bash
+python eval/olist_smoke.py --db data/profiles/olist/data.duckdb
+```
+
 ### 2. 用 Olist schema 启动
 
 PowerShell：

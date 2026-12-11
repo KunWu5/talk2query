@@ -194,6 +194,14 @@ def build(schema: dict, out_path: Path, mask_pii: bool = False, cleaning=None):
             count = con.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0]
             counts[name] = int(count)
             print(f"{name}: {count} rows")
+        # Olist 原始 CSV 使用 product_category_name_translation；
+        # schema 与评测统一使用 product_category_translation，这里补兼容视图。
+        names = {t.get("name") for t in schema.get("tables", [])}
+        if "product_category_name_translation" in names and "product_category_translation" not in names:
+            con.execute(
+                'CREATE OR REPLACE VIEW "product_category_translation" AS '
+                'SELECT * FROM "product_category_name_translation"'
+            )
         con.commit()
     finally:
         con.close()

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 import urllib.request
@@ -14,7 +15,7 @@ from typing import Any, Dict, List, Optional
 
 import duckdb
 
-DB = "/app/data/profiles/olist/data.duckdb"
+DB = os.getenv("OLIST_DB", "/app/data/profiles/olist/data.duckdb")
 API = "http://127.0.0.1:8000/api/ask"
 
 VALID = "o.order_status NOT IN ('canceled','unavailable')"
@@ -137,7 +138,32 @@ def check(case: Dict[str, Any], ref_rows: List[tuple], answer: Dict[str, Any]) -
     return ok, f"期望 {expected:.4f}，实际 {got:.4f}"
 
 
+def smoke_check(db_path: str | None = None) -> List[Dict[str, Any]]:
+    """建库后逐条试运行参考 SQL，先定位表名/语法问题，不调用 API。"""
+    path = db_path or DB
+    db = duckdb.connect(path, read_only=True)
+    errors: List[Dict[str, Any]] = []
+    try:
+        for case in CASES:
+            try:
+                db.execute(case["sql"]).fetchall()
+                print(f"[SMOKE PASS] {case['id']}")
+            except Exception as exc:
+                errors.append({"id": case["id"], "question": case["question"], "error": str(exc)})
+                print(f"[SMOKE FAIL] {case['id']}: {case['question']} -> {exc}")
+    finally:
+        db.close()
+    print(f"smoke: {len(CASES) - len(errors)}/{len(CASES)} passed")
+    return errors
+
+
 def main() -> None:
+    smoke_errors = smoke_check(DB)
+    if smoke_errors:
+        print("参考 SQL 冒烟检查失败，停止评测：")
+        for item in smoke_errors:
+            print(f"  - {item['id']}: {item['error']}")
+        raise SystemExit(1)
     db = duckdb.connect(DB, read_only=True)
     passed = 0
     failed: List[str] = []

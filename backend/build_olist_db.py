@@ -128,6 +128,11 @@ def build(zip_path: Path, out: Path, raw_dir: Path) -> None:
             SELECT product_category_name, product_category_name_english
             FROM read_csv_auto('{translation}', HEADER=TRUE, ALL_VARCHAR=TRUE)
         """)
+        # 兼容原始 CSV 表名；评测与 schema 使用 product_category_translation。
+        con.execute(
+            'CREATE OR REPLACE VIEW "product_category_name_translation" AS '
+            'SELECT * FROM "product_category_translation"'
+        )
 
         create("zip_centroids", f"""
             SELECT geolocation_zip_code_prefix AS zip_code_prefix,
