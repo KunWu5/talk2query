@@ -105,7 +105,13 @@ def build_sql_system_prompt(strict: bool = False) -> str:
         f"只能查询这些表：{tables}。字段名用双引号包裹。"
     )
     if strict:
-        return base + "\n只输出 SQL。"
+        return (
+            base +
+            "\n时间字段按年/月/日聚合时使用 date_trunc，GROUP BY 同一表达式；"
+            "不要把 timestamp/date 字段 CAST 成 TEXT 后分组。"
+            "SELECT 必须包含问题要求的所有指标列。"
+            "\n只输出 SQL。"
+        )
     return (
         base +
         f"\n必须遵守以下业务规则：\n{rules}\n"

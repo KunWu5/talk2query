@@ -25,6 +25,7 @@ from .build_db import build as build_database
 from .cache import cache, make_key
 from .cleaning import normalize_options, preview_csv
 from .query_context import build_source_info
+from .strict_sql_guard import check_strict_sql
 from .query_guard import check_question
 from .vector_retrieval import status as retrieval_status
 from .data_quality import run_quality
@@ -559,6 +560,8 @@ def ask(req: AskRequest) -> Dict:
     try:
         raw_sql = adapter.generate_sql(question, docs, context, strict=req.strict_schema)
         sql = validate_sql(raw_sql)
+        if req.strict_schema:
+            check_strict_sql(sql)
         rows: List[Dict] = execute(sql)
         summary = adapter.generate_summary(question, sql, rows)
         payload = {
@@ -634,6 +637,8 @@ async def ask_stream(req: AskRequest):
 
             yield _sse("status", {"step": 4, "label": "SQL 校验"})
             sql = validate_sql(raw_sql)
+            if req.strict_schema:
+                check_strict_sql(sql)
             yield _sse("sql", {"sql": sql})
 
             yield _sse("status", {"step": 5, "label": "DuckDB 执行"})
