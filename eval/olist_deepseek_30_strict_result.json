@@ -18,8 +18,8 @@
   "historical_passed": 14,
   "failure_categories": {
     "选错表": 0,
-    "口径错": 4,
-    "聚合错": 2,
+    "口径错": 3,
+    "聚合错": 3,
     "时间范围错": 1,
     "语法或执行失败": 0
   },
@@ -282,7 +282,7 @@
       "ok": false,
       "detail": "期望 280.1900，实际 1.0000",
       "elapsed": 4.32,
-      "failure_category": "口径错",
+      "failure_category": "聚合错",
       "sql": "SELECT o.\"order_id\", AVG(r.\"review_score\") AS avg_review_score, AVG(p.\"payment_value\") AS avg_payment_value FROM orders AS o JOIN order_reviews AS r ON o.\"order_id\" = r.\"order_id\" JOIN order_payments AS p ON o.\"order_id\" = p.\"order_id\" GROUP BY o.\"order_id\" ORDER BY avg_review_score ASC LIMIT 10"
     },
     {

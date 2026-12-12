@@ -41,12 +41,12 @@
 | 分类 | 数量 |
 |---|---:|
 | 选错表 | 0 |
-| 口径错 | 4 |
-| 聚合错 | 2 |
+| 口径错 | 3 |
+| 聚合错 | 3 |
 | 时间范围错 | 1 |
 | 语法或执行失败 | 0 |
 
-新增 10 题只失败 1 道：`low_review_payment`（口径错）。
+新增 10 题只失败 1 道：`low_review_payment`（聚合错）。
 
 ## 新增题失败案例
 
@@ -56,7 +56,7 @@
 
 错误：期望 280.1900，实际 1.0000
 
-分类：口径错
+分类：聚合错
 
 ```sql
 SELECT o."order_id", AVG(r."review_score") AS avg_review_score, AVG(p."payment_value") AS avg_payment_value FROM orders AS o JOIN order_reviews AS r ON o."order_id" = r."order_id" JOIN order_payments AS p ON o."order_id" = p."order_id" GROUP BY o."order_id" ORDER BY avg_review_score ASC LIMIT 10
