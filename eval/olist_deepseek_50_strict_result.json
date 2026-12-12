@@ -7,24 +7,23 @@
   "protocol": "strict_schema_only_v2",
   "prompt_scope": "question + table names/columns/types/relationships only; no metrics, rules, templates, examples, or reference SQL",
   "cache": "disabled per request (skip_cache=true)",
-  "freeze_manifest": "eval/olist_40_freeze.json",
-  "total": 40,
-  "passed": 32,
-  "execution_accuracy": 0.8,
-  "formal_new_total": 20,
-  "formal_new_passed": 19,
-  "formal_new_accuracy": 0.95,
+  "freeze_manifest": "eval/olist_50_freeze.json",
+  "total": 50,
+  "passed": 43,
+  "execution_accuracy": 0.86,
+  "formal_new_total": 30,
+  "formal_new_passed": 29,
+  "formal_new_accuracy": 0.9667,
   "historical_total": 20,
-  "historical_passed": 13,
+  "historical_passed": 14,
   "failure_categories": {
     "选错表": 0,
-    "口径错": 4,
+    "口径错": 3,
     "聚合错": 3,
     "时间范围错": 1,
     "语法或执行失败": 0
   },
   "failed": [
-    "orders",
     "gmv",
     "items_sales",
     "monthly",
@@ -37,18 +36,18 @@
     {
       "id": "orders",
       "question": "有效订单总数是多少？",
-      "ok": false,
-      "detail": "期望 98207.0000，实际 96478.0000",
-      "elapsed": 1.93,
-      "failure_category": "口径错",
-      "sql": "SELECT COUNT(*) AS \"valid_order_count\" FROM \"orders\" WHERE \"order_status\" = 'delivered'"
+      "ok": true,
+      "detail": "期望 98207.0000，实际 98207.0000",
+      "elapsed": 2.68,
+      "failure_category": "",
+      "sql": "SELECT COUNT(*) AS \"valid_order_count\" FROM \"orders\" WHERE NOT \"order_status\" IN ('canceled', 'unavailable')"
     },
     {
       "id": "gmv",
       "question": "总销售额（GMV）是多少？",
       "ok": false,
       "detail": "期望 15739137.0100，实际 16008872.1200",
-      "elapsed": 2.56,
+      "elapsed": 1.99,
       "failure_category": "口径错",
       "sql": "SELECT SUM(\"order_payments\".\"payment_value\") AS \"gmv\" FROM \"order_payments\""
     },
@@ -57,16 +56,16 @@
       "question": "客户数是多少？",
       "ok": true,
       "detail": "期望 96096.0000，实际 96096.0000",
-      "elapsed": 2.3,
+      "elapsed": 2.87,
       "failure_category": "",
-      "sql": "SELECT COUNT(DISTINCT \"customer_unique_id\") AS customer_count FROM customers"
+      "sql": "SELECT COUNT(DISTINCT \"customer_unique_id\") AS \"customer_count\" FROM \"customers\""
     },
     {
       "id": "items_sales",
       "question": "商品销售额（仅商品价格，不含运费）是多少？",
       "ok": false,
       "detail": "期望 13494400.7400，实际 13591643.7000",
-      "elapsed": 2.47,
+      "elapsed": 2.32,
       "failure_category": "口径错",
       "sql": "SELECT SUM(\"price\") AS total_product_sales FROM \"order_items\""
     },
@@ -75,16 +74,16 @@
       "question": "平均客单价是多少？",
       "ok": true,
       "detail": "期望 160.2666，实际 160.9903",
-      "elapsed": 2.73,
+      "elapsed": 2.5,
       "failure_category": "",
-      "sql": "SELECT AVG(\"order_total\") AS \"average_order_value\" FROM (SELECT \"o\".\"order_id\", SUM(\"op\".\"payment_value\") AS \"order_total\" FROM \"orders\" AS \"o\" JOIN \"order_payments\" AS \"op\" ON \"o\".\"order_id\" = \"op\".\"order_id\" GROUP BY \"o\".\"order_id\") AS \"t\""
+      "sql": "SELECT AVG(\"order_total\") AS \"average_order_value\" FROM (SELECT \"order_id\", SUM(\"payment_value\") AS \"order_total\" FROM \"order_payments\" GROUP BY \"order_id\") AS \"order_totals\""
     },
     {
       "id": "monthly",
       "question": "每月的有效订单数和销售额分别是多少？",
       "ok": false,
       "detail": "返回 23 行，期望 24 行",
-      "elapsed": 3.02,
+      "elapsed": 3.81,
       "failure_category": "时间范围错",
       "sql": "SELECT DATE_TRUNC('MONTH', o.\"order_purchase_timestamp\") AS \"month\", COUNT(DISTINCT o.\"order_id\") AS \"valid_order_count\", SUM(oi.\"price\") AS \"sales_amount\" FROM orders AS o JOIN order_items AS oi ON o.\"order_id\" = oi.\"order_id\" WHERE o.\"order_status\" = 'delivered' GROUP BY DATE_TRUNC('MONTH', o.\"order_purchase_timestamp\") ORDER BY \"month\""
     },
@@ -92,17 +91,17 @@
       "id": "state_sales",
       "question": "各州销售额排行是怎样的？",
       "ok": false,
-      "detail": "期望 sp / 5878935.9900，实际 {'customer_state': 'SP', 'sales_amount': 5202955.050001537} / 5202955.0500",
-      "elapsed": 4.85,
+      "detail": "期望 sp / 5878935.9900，实际 {'customer_state': 'SP', 'total_sales': 5998226.959999885} / 5998226.9600",
+      "elapsed": 3.17,
       "failure_category": "口径错",
-      "sql": "SELECT c.\"customer_state\", SUM(oi.\"price\") AS \"sales_amount\" FROM customers AS c JOIN orders AS o ON c.\"customer_id\" = o.\"customer_id\" JOIN order_items AS oi ON o.\"order_id\" = oi.\"order_id\" GROUP BY c.\"customer_state\" ORDER BY \"sales_amount\" DESC"
+      "sql": "SELECT \"customers\".\"customer_state\", SUM(\"order_payments\".\"payment_value\") AS \"total_sales\" FROM \"orders\" JOIN \"customers\" ON \"orders\".\"customer_id\" = \"customers\".\"customer_id\" JOIN \"order_payments\" ON \"orders\".\"order_id\" = \"order_payments\".\"order_id\" GROUP BY \"customers\".\"customer_state\" ORDER BY \"total_sales\" DESC"
     },
     {
       "id": "category_sales",
       "question": "各品类商品销售额排行是怎样的？",
       "ok": true,
       "detail": "期望 health_beauty / 1255695.1300，实际 {'category': 'health_beauty', 'total_sales': 1258681.3399999682} / 1258681.3400",
-      "elapsed": 3.86,
+      "elapsed": 3.26,
       "failure_category": "",
       "sql": "SELECT COALESCE(t.\"product_category_name_english\", p.\"product_category_name\") AS \"category\", SUM(oi.\"price\") AS \"total_sales\" FROM order_items AS oi JOIN products AS p ON oi.\"product_id\" = p.\"product_id\" LEFT JOIN product_category_name_translation AS t ON p.\"product_category_name\" = t.\"product_category_name\" GROUP BY COALESCE(t.\"product_category_name_english\", p.\"product_category_name\") ORDER BY \"total_sales\" DESC"
     },
@@ -111,7 +110,7 @@
       "question": "各支付方式的支付金额和笔数是多少？",
       "ok": false,
       "detail": "期望 credit_card / 12350042.5600，实际 {'payment_type': 'credit_card', 'total_payment_value': 12542084.189999327, 'payment_count': 76795} / 12542084.1900",
-      "elapsed": 3.13,
+      "elapsed": 2.55,
       "failure_category": "聚合错",
       "sql": "SELECT \"payment_type\", SUM(\"payment_value\") AS \"total_payment_value\", COUNT(*) AS \"payment_count\" FROM \"order_payments\" GROUP BY \"payment_type\""
     },
@@ -120,7 +119,7 @@
       "question": "平均评价分是多少？",
       "ok": true,
       "detail": "期望 4.0864，实际 4.0864",
-      "elapsed": 2.39,
+      "elapsed": 12.35,
       "failure_category": "",
       "sql": "SELECT AVG(\"review_score\") AS \"average_review_score\" FROM \"order_reviews\""
     },
@@ -129,25 +128,25 @@
       "question": "差评率是多少？",
       "ok": true,
       "detail": "期望 0.1469，实际 0.1469",
-      "elapsed": 1.99,
+      "elapsed": 3.61,
       "failure_category": "",
-      "sql": "SELECT AVG(CASE WHEN \"review_score\" <= 2 THEN 1.0 ELSE 0.0 END) AS \"bad_review_rate\" FROM \"order_reviews\""
+      "sql": "SELECT AVG(CASE WHEN \"review_score\" <= 2 THEN 1.0 ELSE 0.0 END) AS \"差评率\" FROM \"order_reviews\""
     },
     {
       "id": "cancel_rate",
       "question": "取消订单占比是多少？",
       "ok": true,
       "detail": "期望 0.0063，实际 0.0063",
-      "elapsed": 1.79,
+      "elapsed": 3.56,
       "failure_category": "",
-      "sql": "SELECT COUNT(*) FILTER(WHERE \"order_status\" = 'canceled') * 100.0 / COUNT(*) AS canceled_order_ratio FROM \"orders\""
+      "sql": "SELECT SUM(CASE WHEN \"order_status\" = 'canceled' THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS canceled_order_ratio FROM \"orders\""
     },
     {
       "id": "freight",
       "question": "运费总额是多少？",
       "ok": true,
       "detail": "期望 2241126.2900，实际 2251909.5400",
-      "elapsed": 1.87,
+      "elapsed": 3.36,
       "failure_category": "",
       "sql": "SELECT SUM(\"freight_value\") AS total_freight FROM order_items"
     },
@@ -156,7 +155,7 @@
       "question": "准时交付率是多少？",
       "ok": true,
       "detail": "期望 0.9189，实际 0.9189",
-      "elapsed": 2.81,
+      "elapsed": 3.53,
       "failure_category": "",
       "sql": "SELECT AVG(CASE WHEN \"order_delivered_customer_date\" <= \"order_estimated_delivery_date\" THEN 1.0 ELSE 0.0 END) AS \"on_time_delivery_rate\" FROM \"orders\" WHERE NOT \"order_delivered_customer_date\" IS NULL AND NOT \"order_estimated_delivery_date\" IS NULL"
     },
@@ -165,43 +164,43 @@
       "question": "平均交付天数是多少？",
       "ok": true,
       "detail": "期望 12.5582，实际 12.5587",
-      "elapsed": 2.71,
+      "elapsed": 3.42,
       "failure_category": "",
-      "sql": "SELECT AVG(EXTRACT(EPOCH FROM (\"order_delivered_customer_date\" - \"order_purchase_timestamp\")) / 86400.0) AS avg_delivery_days FROM orders WHERE NOT \"order_delivered_customer_date\" IS NULL AND NOT \"order_purchase_timestamp\" IS NULL"
+      "sql": "SELECT AVG(EXTRACT(EPOCH FROM (\"order_delivered_customer_date\" - \"order_purchase_timestamp\")) / 86400.0) AS avg_delivery_days FROM \"orders\" WHERE NOT \"order_delivered_customer_date\" IS NULL AND NOT \"order_purchase_timestamp\" IS NULL"
     },
     {
       "id": "seller_bad_rate",
       "question": "至少有 10 条评价的卖家中，差评率最高的是谁？",
       "ok": true,
       "detail": "期望 rio de janeiro / 0.9474，实际 {'seller_id': '4342d4b2ba6b161468c63a7e7cfce593', 'review_count': 19, 'bad_review_rate': 0.9473684210526315} / 0.9474",
-      "elapsed": 2.62,
+      "elapsed": 4.26,
       "failure_category": "",
-      "sql": "SELECT \"s\".\"seller_id\", COUNT(\"r\".\"review_id\") AS \"review_count\", AVG(CASE WHEN \"r\".\"review_score\" <= 2 THEN 1.0 ELSE 0.0 END) AS \"bad_review_rate\" FROM \"sellers\" AS \"s\" JOIN \"order_items\" AS \"oi\" ON \"s\".\"seller_id\" = \"oi\".\"seller_id\" JOIN \"orders\" AS \"o\" ON \"oi\".\"order_id\" = \"o\".\"order_id\" JOIN \"order_reviews\" AS \"r\" ON \"o\".\"order_id\" = \"r\".\"order_id\" GROUP BY \"s\".\"seller_id\" HAVING COUNT(\"r\".\"review_id\") >= 10 ORDER BY \"bad_review_rate\" DESC LIMIT 1"
+      "sql": "SELECT \"s\".\"seller_id\", COUNT(\"r\".\"review_id\") AS \"review_count\", SUM(CASE WHEN \"r\".\"review_score\" <= 2 THEN 1 ELSE 0 END) * 1.0 / COUNT(\"r\".\"review_id\") AS \"bad_review_rate\" FROM \"sellers\" AS \"s\" JOIN \"order_items\" AS \"oi\" ON \"s\".\"seller_id\" = \"oi\".\"seller_id\" JOIN \"orders\" AS \"o\" ON \"oi\".\"order_id\" = \"o\".\"order_id\" JOIN \"order_reviews\" AS \"r\" ON \"o\".\"order_id\" = \"r\".\"order_id\" GROUP BY \"s\".\"seller_id\" HAVING COUNT(\"r\".\"review_id\") >= 10 ORDER BY \"bad_review_rate\" DESC LIMIT 1"
     },
     {
       "id": "top_seller_reviews",
       "question": "评价订单数最多的卖家是谁？",
       "ok": true,
       "detail": "期望 sao paulo / 1838.0000，实际 {'seller_id': '6560211a19b47992c3666cc44a7e94c0', 'reviewed_order_count': 1838} / 1838.0000",
-      "elapsed": 2.55,
+      "elapsed": 2.35,
       "failure_category": "",
-      "sql": "SELECT \"oi\".\"seller_id\", COUNT(DISTINCT \"or\".\"order_id\") AS \"reviewed_order_count\" FROM \"order_items\" AS \"oi\" JOIN \"order_reviews\" AS \"or\" ON \"oi\".\"order_id\" = \"or\".\"order_id\" GROUP BY \"oi\".\"seller_id\" ORDER BY \"reviewed_order_count\" DESC LIMIT 1"
+      "sql": "SELECT \"sellers\".\"seller_id\", COUNT(DISTINCT \"order_reviews\".\"order_id\") AS \"reviewed_order_count\" FROM \"order_items\" JOIN \"sellers\" ON \"order_items\".\"seller_id\" = \"sellers\".\"seller_id\" JOIN \"order_reviews\" ON \"order_items\".\"order_id\" = \"order_reviews\".\"order_id\" GROUP BY \"sellers\".\"seller_id\" ORDER BY \"reviewed_order_count\" DESC LIMIT 1"
     },
     {
       "id": "customer_state_orders",
       "question": "订单数最多的客户州是哪个？",
       "ok": false,
       "detail": "期望 sp / 41127.0000，实际 {'customer_state': 'SP', 'order_count': 41746} / 41746.0000",
-      "elapsed": 2.22,
+      "elapsed": 1.78,
       "failure_category": "聚合错",
-      "sql": "SELECT \"customers\".\"customer_state\", COUNT(DISTINCT \"orders\".\"order_id\") AS \"order_count\" FROM \"orders\" JOIN \"customers\" ON \"orders\".\"customer_id\" = \"customers\".\"customer_id\" GROUP BY \"customers\".\"customer_state\" ORDER BY \"order_count\" DESC LIMIT 1"
+      "sql": "SELECT \"customers\".\"customer_state\", COUNT(DISTINCT \"orders\".\"order_id\") AS \"order_count\" FROM \"customers\" JOIN \"orders\" ON \"customers\".\"customer_id\" = \"orders\".\"customer_id\" GROUP BY \"customers\".\"customer_state\" ORDER BY \"order_count\" DESC LIMIT 1"
     },
     {
       "id": "category_items",
       "question": "销量最高的商品品类是什么？",
       "ok": true,
       "detail": "期望 bed_bath_table / 11097.0000，实际 {'product_category_name': 'cama_mesa_banho', 'sales_count': 11115} / 11115.0000",
-      "elapsed": 2.0,
+      "elapsed": 2.49,
       "failure_category": "",
       "sql": "SELECT p.\"product_category_name\", COUNT(*) AS \"sales_count\" FROM order_items AS oi JOIN products AS p ON oi.\"product_id\" = p.\"product_id\" GROUP BY p.\"product_category_name\" ORDER BY \"sales_count\" DESC LIMIT 1"
     },
@@ -210,16 +209,16 @@
       "question": "信用卡支付金额占比是多少？",
       "ok": true,
       "detail": "期望 0.7847，实际 0.7834",
-      "elapsed": 3.11,
+      "elapsed": 2.58,
       "failure_category": "",
-      "sql": "SELECT SUM(CASE WHEN \"payment_type\" = 'credit_card' THEN \"payment_value\" ELSE 0 END) / SUM(\"payment_value\") AS credit_card_payment_ratio FROM \"order_payments\""
+      "sql": "SELECT SUM(CASE WHEN \"payment_type\" = 'credit_card' THEN \"payment_value\" ELSE 0 END) / SUM(\"payment_value\") AS credit_card_payment_ratio FROM order_payments"
     },
     {
       "id": "monthly_2018",
       "question": "2018 年各月，orders 表的订单数和 order_items.price 总和分别是多少？按月份升序。",
       "ok": true,
       "detail": "返回 9 行，期望 9 行",
-      "elapsed": 4.53,
+      "elapsed": 3.59,
       "failure_category": "",
       "sql": "SELECT DATE_TRUNC('MONTH', o.\"order_purchase_timestamp\") AS \"month\", COUNT(DISTINCT o.\"order_id\") AS \"order_count\", SUM(oi.\"price\") AS \"total_price\" FROM orders AS o JOIN order_items AS oi ON o.\"order_id\" = oi.\"order_id\" WHERE o.\"order_purchase_timestamp\" >= '2018-01-01' AND o.\"order_purchase_timestamp\" < '2019-01-01' GROUP BY DATE_TRUNC('MONTH', o.\"order_purchase_timestamp\") ORDER BY \"month\" ASC"
     },
@@ -228,16 +227,16 @@
       "question": "2018 年上半年，按客户州统计 order_payments.payment_value 总和，列出前 5 个州。",
       "ok": true,
       "detail": "期望 sp / 2572840.0500，实际 {'customer_state': 'SP', 'total_payment_value': 2572840.0499999747} / 2572840.0500",
-      "elapsed": 4.33,
+      "elapsed": 4.01,
       "failure_category": "",
-      "sql": "SELECT \"customers\".\"customer_state\", SUM(\"order_payments\".\"payment_value\") AS \"total_payment_value\" FROM \"orders\" JOIN \"customers\" ON \"orders\".\"customer_id\" = \"customers\".\"customer_id\" JOIN \"order_payments\" ON \"orders\".\"order_id\" = \"order_payments\".\"order_id\" WHERE \"orders\".\"order_purchase_timestamp\" >= '2018-01-01' AND \"orders\".\"order_purchase_timestamp\" < '2018-07-01' GROUP BY \"customers\".\"customer_state\" ORDER BY \"total_payment_value\" DESC LIMIT 5"
+      "sql": "SELECT c.\"customer_state\", SUM(op.\"payment_value\") AS total_payment_value FROM orders AS o JOIN customers AS c ON o.\"customer_id\" = c.\"customer_id\" JOIN order_payments AS op ON o.\"order_id\" = op.\"order_id\" WHERE o.\"order_purchase_timestamp\" >= '2018-01-01' AND o.\"order_purchase_timestamp\" < '2018-07-01' GROUP BY c.\"customer_state\" ORDER BY total_payment_value DESC LIMIT 5"
     },
     {
       "id": "payment_avg",
       "question": "按 payment_type 统计 order_payments.payment_value 的平均值，按平均值降序。",
       "ok": true,
       "detail": "期望 credit_card / 163.3200，实际 {'payment_type': 'credit_card', 'avg_payment_value': 163.31902063935578} / 163.3190",
-      "elapsed": 2.8,
+      "elapsed": 2.48,
       "failure_category": "",
       "sql": "SELECT \"payment_type\", AVG(\"payment_value\") AS \"avg_payment_value\" FROM \"order_payments\" GROUP BY \"payment_type\" ORDER BY \"avg_payment_value\" DESC"
     },
@@ -246,7 +245,7 @@
       "question": "按订单汇总 order_payments.payment_value，列出支付金额最高的 10 个订单。",
       "ok": true,
       "detail": "期望 03caa2c082116e1d31e67e9ae3700499 / 13664.0800，实际 {'order_id': '03caa2c082116e1d31e67e9ae3700499', 'total_payment_value': 13664.08} / 13664.0800",
-      "elapsed": 3.07,
+      "elapsed": 3.4,
       "failure_category": "",
       "sql": "SELECT \"order_id\", SUM(\"payment_value\") AS total_payment_value FROM \"order_payments\" GROUP BY \"order_id\" ORDER BY total_payment_value DESC LIMIT 10"
     },
@@ -255,7 +254,7 @@
       "question": "按 products.product_category_name 统计 orders.order_id 的去重订单数，列出前 10 个品类。",
       "ok": true,
       "detail": "期望 cama_mesa_banho / 9417.0000，实际 {'product_category_name': 'cama_mesa_banho', 'distinct_order_count': 9417} / 9417.0000",
-      "elapsed": 3.44,
+      "elapsed": 3.35,
       "failure_category": "",
       "sql": "SELECT \"products\".\"product_category_name\", COUNT(DISTINCT \"orders\".\"order_id\") AS \"distinct_order_count\" FROM \"orders\" JOIN \"order_items\" ON \"orders\".\"order_id\" = \"order_items\".\"order_id\" JOIN \"products\" ON \"order_items\".\"product_id\" = \"products\".\"product_id\" GROUP BY \"products\".\"product_category_name\" ORDER BY \"distinct_order_count\" DESC LIMIT 10"
     },
@@ -263,25 +262,25 @@
       "id": "items_per_order",
       "question": "order_items 的行数除以 orders 的去重订单数是多少？",
       "ok": true,
-      "detail": "期望 1.1328，实际 1.1417",
-      "elapsed": 3.35,
+      "detail": "期望 1.1328，实际 1.1328",
+      "elapsed": 2.44,
       "failure_category": "",
-      "sql": "SELECT COUNT(*) * 1.0 / COUNT(DISTINCT \"order_id\") FROM order_items"
+      "sql": "SELECT COUNT(*) * 1.0 / (SELECT COUNT(DISTINCT \"order_id\") FROM orders) AS ratio FROM order_items"
     },
     {
       "id": "state_avg_order",
       "question": "按客户州统计每个订单支付金额的平均值：先按 order_id 汇总 order_payments.payment_value，再按州求平均，列出平均值最高的州。",
       "ok": true,
       "detail": "期望 pb / 264.0800，实际 {'customer_state': 'PB', 'avg_order_payment_value': 264.0778358208954} / 264.0778",
-      "elapsed": 2.22,
+      "elapsed": 2.51,
       "failure_category": "",
-      "sql": "SELECT \"customers\".\"customer_state\", AVG(\"order_payment_totals\".\"total_payment_value\") AS \"avg_order_payment_value\" FROM (SELECT \"order_payments\".\"order_id\", SUM(\"order_payments\".\"payment_value\") AS \"total_payment_value\" FROM \"order_payments\" GROUP BY \"order_payments\".\"order_id\") AS \"order_payment_totals\" JOIN \"orders\" ON \"order_payment_totals\".\"order_id\" = \"orders\".\"order_id\" JOIN \"customers\" ON \"orders\".\"customer_id\" = \"customers\".\"customer_id\" GROUP BY \"customers\".\"customer_state\" ORDER BY \"a"
+      "sql": "SELECT \"customers\".\"customer_state\", AVG(\"order_totals\".\"order_payment_total\") AS \"avg_order_payment_value\" FROM (SELECT \"order_payments\".\"order_id\", SUM(\"order_payments\".\"payment_value\") AS \"order_payment_total\" FROM \"order_payments\" GROUP BY \"order_payments\".\"order_id\") AS \"order_totals\" JOIN \"orders\" ON \"orders\".\"order_id\" = \"order_totals\".\"order_id\" JOIN \"customers\" ON \"customers\".\"customer_id\" = \"orders\".\"customer_id\" GROUP BY \"customers\".\"customer_state\" ORDER BY \"avg_order_payment_value\" "
     },
     {
       "id": "low_review_payment",
       "question": "取平均 review_score 最低的 10 个订单，按支付记录统计 order_payments.payment_value 的平均值。",
       "ok": false,
-      "detail": "期望 216.8900，实际 1.0000",
+      "detail": "期望 280.1900，实际 1.0000",
       "elapsed": 3.08,
       "failure_category": "聚合错",
       "sql": "SELECT o.\"order_id\", AVG(r.\"review_score\") AS avg_review_score, AVG(p.\"payment_value\") AS avg_payment_value FROM orders AS o JOIN order_reviews AS r ON o.\"order_id\" = r.\"order_id\" JOIN order_payments AS p ON o.\"order_id\" = p.\"order_id\" GROUP BY o.\"order_id\" ORDER BY avg_review_score ASC LIMIT 10"
@@ -291,7 +290,7 @@
       "question": "按卖家统计 order_items.price 总和，列出前 10 个卖家。",
       "ok": true,
       "detail": "期望 4869f7a5dfa277a7dca6462dcf3b52b2 / 229472.6300，实际 {'seller_id': '4869f7a5dfa277a7dca6462dcf3b52b2', 'total_price': 229472.6299999981} / 229472.6300",
-      "elapsed": 2.92,
+      "elapsed": 2.84,
       "failure_category": "",
       "sql": "SELECT \"seller_id\", SUM(\"price\") AS total_price FROM \"order_items\" GROUP BY \"seller_id\" ORDER BY total_price DESC LIMIT 10"
     },
@@ -300,34 +299,34 @@
       "question": "2018 年，按 products.product_category_name 统计 order_items.price 总和占全部商品销售额的比例。",
       "ok": true,
       "detail": "期望 beleza_saude / 0.1046，实际 {'product_category_name': 'beleza_saude', 'category_sales': 772238.1500000058, 'sales_ratio': 0.10455359310553368} / 0.1046",
-      "elapsed": 3.36,
+      "elapsed": 3.59,
       "failure_category": "",
-      "sql": "SELECT p.\"product_category_name\", SUM(oi.\"price\") AS category_sales, SUM(oi.\"price\") / SUM(SUM(oi.\"price\")) OVER () AS sales_ratio FROM order_items AS oi JOIN orders AS o ON oi.\"order_id\" = o.\"order_id\" JOIN products AS p ON oi.\"product_id\" = p.\"product_id\" WHERE DATE_TRUNC('YEAR', o.\"order_purchase_timestamp\") = DATE_TRUNC('YEAR', CAST('2018-01-01' AS TIMESTAMP)) GROUP BY p.\"product_category_name\""
+      "sql": "SELECT p.\"product_category_name\", SUM(oi.\"price\") AS category_sales, SUM(oi.\"price\") / SUM(SUM(oi.\"price\")) OVER () AS sales_ratio FROM orders AS o JOIN order_items AS oi ON o.\"order_id\" = oi.\"order_id\" JOIN products AS p ON oi.\"product_id\" = p.\"product_id\" WHERE DATE_TRUNC('YEAR', o.\"order_purchase_timestamp\") = DATE_TRUNC('YEAR', CAST('2018-01-01' AS TIMESTAMP)) GROUP BY p.\"product_category_name\""
     },
     {
       "id": "scalar_2018_item_sales",
       "question": "2018 年 order_items.price 的总和是多少？",
       "ok": true,
       "detail": "期望 7386050.8000，实际 7386050.8000",
-      "elapsed": 2.04,
+      "elapsed": 2.2,
       "failure_category": "",
-      "sql": "SELECT SUM(oi.\"price\") FROM \"order_items\" AS oi JOIN \"orders\" AS o ON oi.\"order_id\" = o.\"order_id\" WHERE DATE_TRUNC('YEAR', o.\"order_purchase_timestamp\") = DATE_TRUNC('YEAR', CAST('2018-01-01' AS TIMESTAMP))"
+      "sql": "SELECT SUM(oi.\"price\") FROM order_items AS oi JOIN orders AS o ON oi.\"order_id\" = o.\"order_id\" WHERE DATE_TRUNC('YEAR', o.\"order_purchase_timestamp\") = '2018-01-01'"
     },
     {
       "id": "scalar_2018_payment_count",
       "question": "2018 年 order_payments 的支付记录数是多少？",
       "ok": true,
       "detail": "期望 56015.0000，实际 56015.0000",
-      "elapsed": 1.9,
+      "elapsed": 2.35,
       "failure_category": "",
-      "sql": "SELECT COUNT(*) FROM order_payments JOIN orders ON order_payments.\"order_id\" = orders.\"order_id\" WHERE DATE_TRUNC('YEAR', orders.\"order_purchase_timestamp\") = '2018-01-01'"
+      "sql": "SELECT COUNT(*) AS payment_record_count FROM order_payments JOIN orders ON order_payments.\"order_id\" = orders.\"order_id\" WHERE DATE_TRUNC('YEAR', orders.\"order_purchase_timestamp\") = '2018-01-01'"
     },
     {
       "id": "rows_order_status",
       "question": "orders 表各 order_status 的订单数是多少？",
       "ok": true,
       "detail": "返回 8 行，期望 8 行",
-      "elapsed": 3.89,
+      "elapsed": 2.24,
       "failure_category": "",
       "sql": "SELECT \"order_status\", COUNT(*) AS \"order_count\" FROM \"orders\" GROUP BY \"order_status\""
     },
@@ -336,7 +335,7 @@
       "question": "order_payments 表各 payment_type 的支付记录数是多少？",
       "ok": true,
       "detail": "返回 5 行，期望 5 行",
-      "elapsed": 2.13,
+      "elapsed": 3.53,
       "failure_category": "",
       "sql": "SELECT \"payment_type\", COUNT(*) AS \"payment_count\" FROM \"order_payments\" GROUP BY \"payment_type\""
     },
@@ -345,58 +344,148 @@
       "question": "按 products.product_category_name 统计 order_items 行数，列出前 10 个品类。",
       "ok": true,
       "detail": "期望 cama_mesa_banho / 11115.0000，实际 {'product_category_name': 'cama_mesa_banho', 'order_item_count': 11115} / 11115.0000",
-      "elapsed": 3.0,
+      "elapsed": 2.98,
       "failure_category": "",
-      "sql": "SELECT p.\"product_category_name\", COUNT(*) AS order_item_count FROM order_items AS oi JOIN products AS p ON oi.\"product_id\" = p.\"product_id\" GROUP BY p.\"product_category_name\" ORDER BY order_item_count DESC LIMIT 10"
+      "sql": "SELECT \"products\".\"product_category_name\", COUNT(*) AS \"order_item_count\" FROM \"order_items\" JOIN \"products\" ON \"order_items\".\"product_id\" = \"products\".\"product_id\" GROUP BY \"products\".\"product_category_name\" ORDER BY \"order_item_count\" DESC LIMIT 10"
     },
     {
       "id": "top_sellers_freight",
       "question": "按卖家统计 order_items.freight_value 总和，列出前 10 个卖家。",
       "ok": true,
-      "detail": "期望 7c67e1448b00f6e969d365cea6b010ab / 51612.5500，实际 {'seller_id': '7c67e1448b00f6e969d365cea6b010ab', 'total_freight': 51612.54999999984} / 51612.5500",
-      "elapsed": 3.51,
+      "detail": "期望 7c67e1448b00f6e969d365cea6b010ab / 51612.5500，实际 {'seller_id': '7c67e1448b00f6e969d365cea6b010ab', 'total_freight_value': 51612.54999999984} / 51612.5500",
+      "elapsed": 2.62,
       "failure_category": "",
-      "sql": "SELECT \"seller_id\", SUM(\"freight_value\") AS total_freight FROM \"order_items\" GROUP BY \"seller_id\" ORDER BY total_freight DESC LIMIT 10"
+      "sql": "SELECT \"seller_id\", SUM(\"freight_value\") AS total_freight_value FROM \"order_items\" GROUP BY \"seller_id\" ORDER BY total_freight_value DESC LIMIT 10"
     },
     {
       "id": "top_customers_payment",
       "question": "按 customers.customer_unique_id 统计 order_payments.payment_value 总和，列出前 10 个客户。",
       "ok": true,
       "detail": "期望 0a0a92112bd4c708ca5fde585afaa872 / 13664.0800，实际 {'customer_unique_id': '0a0a92112bd4c708ca5fde585afaa872', 'total_payment_value': 13664.08} / 13664.0800",
-      "elapsed": 3.19,
+      "elapsed": 3.18,
       "failure_category": "",
-      "sql": "SELECT c.\"customer_unique_id\", SUM(op.\"payment_value\") AS total_payment_value FROM customers AS c JOIN orders AS o ON c.\"customer_id\" = o.\"customer_id\" JOIN order_payments AS op ON o.\"order_id\" = op.\"order_id\" GROUP BY c.\"customer_unique_id\" ORDER BY total_payment_value DESC LIMIT 10"
+      "sql": "SELECT \"customers\".\"customer_unique_id\", SUM(\"order_payments\".\"payment_value\") AS \"total_payment_value\" FROM \"customers\" JOIN \"orders\" ON \"customers\".\"customer_id\" = \"orders\".\"customer_id\" JOIN \"order_payments\" ON \"orders\".\"order_id\" = \"order_payments\".\"order_id\" GROUP BY \"customers\".\"customer_unique_id\" ORDER BY \"total_payment_value\" DESC LIMIT 10"
     },
     {
       "id": "avg_review_score",
       "question": "order_reviews.review_score 的平均值是多少？",
       "ok": true,
       "detail": "期望 4.0864，实际 4.0864",
-      "elapsed": 2.59,
+      "elapsed": 2.3,
       "failure_category": "",
-      "sql": "SELECT AVG(\"review_score\") FROM \"order_reviews\""
+      "sql": "SELECT AVG(\"review_score\") AS \"avg_review_score\" FROM \"order_reviews\""
     },
     {
       "id": "rows_monthly_2018_orders",
       "question": "2018 年各月 orders 的订单数是多少？",
       "ok": true,
       "detail": "返回 10 行，期望 10 行",
-      "elapsed": 2.34,
+      "elapsed": 3.61,
       "failure_category": "",
-      "sql": "SELECT DATE_TRUNC('MONTH', \"order_purchase_timestamp\") AS \"month\", COUNT(*) AS \"order_count\" FROM \"orders\" WHERE \"order_purchase_timestamp\" >= '2018-01-01' AND \"order_purchase_timestamp\" < '2019-01-01' GROUP BY DATE_TRUNC('MONTH', \"order_purchase_timestamp\") ORDER BY \"month\""
+      "sql": "SELECT DATE_TRUNC('MONTH', \"order_purchase_timestamp\") AS \"month\", COUNT(*) AS \"order_count\" FROM \"orders\" WHERE \"order_purchase_timestamp\" >= CAST('2018-01-01' AS DATE) AND \"order_purchase_timestamp\" < CAST('2019-01-01' AS DATE) GROUP BY DATE_TRUNC('MONTH', \"order_purchase_timestamp\") ORDER BY \"month\""
     },
     {
       "id": "top_states_2018_payment",
       "question": "2018 年按 customer_state 统计 order_payments.payment_value 总和，列出前 5 个州。",
       "ok": true,
-      "detail": "期望 sp / 3419478.5100，实际 {'customer_state': 'SP', 'total_payment_value': 3419478.5099999714} / 3419478.5100",
-      "elapsed": 4.19,
+      "detail": "期望 sp / 3419478.5100，实际 {'customer_state': 'SP', 'total_payment_value': 3419478.5099999984} / 3419478.5100",
+      "elapsed": 3.4,
       "failure_category": "",
-      "sql": "SELECT c.\"customer_state\", SUM(op.\"payment_value\") AS total_payment_value FROM orders AS o JOIN customers AS c ON o.\"customer_id\" = c.\"customer_id\" JOIN order_payments AS op ON o.\"order_id\" = op.\"order_id\" WHERE DATE_TRUNC('YEAR', o.\"order_purchase_timestamp\") = DATE_TRUNC('YEAR', CAST('2018-01-01' AS TIMESTAMP)) GROUP BY c.\"customer_state\" ORDER BY total_payment_value DESC LIMIT 5"
+      "sql": "SELECT c.\"customer_state\", SUM(op.\"payment_value\") AS total_payment_value FROM order_payments AS op JOIN orders AS o ON op.\"order_id\" = o.\"order_id\" JOIN customers AS c ON o.\"customer_id\" = c.\"customer_id\" WHERE DATE_TRUNC('YEAR', o.\"order_purchase_timestamp\") = DATE_TRUNC('YEAR', CAST('2018-01-01' AS TIMESTAMP)) GROUP BY c.\"customer_state\" ORDER BY total_payment_value DESC LIMIT 5"
+    },
+    {
+      "id": "scalar_2018_orders",
+      "question": "2018 年 orders 表的订单数是多少？",
+      "ok": true,
+      "detail": "期望 54011.0000，实际 54011.0000",
+      "elapsed": 2.08,
+      "failure_category": "",
+      "sql": "SELECT COUNT(\"order_id\") AS \"order_count\" FROM \"orders\" WHERE DATE_TRUNC('YEAR', \"order_purchase_timestamp\") = DATE_TRUNC('YEAR', CAST('2018-01-01' AS TIMESTAMP))"
+    },
+    {
+      "id": "scalar_avg_freight",
+      "question": "order_items.freight_value 的平均值是多少？",
+      "ok": true,
+      "detail": "期望 19.9903，实际 19.9903",
+      "elapsed": 2.23,
+      "failure_category": "",
+      "sql": "SELECT AVG(\"freight_value\") FROM \"order_items\""
+    },
+    {
+      "id": "scalar_distinct_sellers",
+      "question": "order_items 表中有多少个不同卖家？",
+      "ok": true,
+      "detail": "期望 3095.0000，实际 3095.0000",
+      "elapsed": 1.76,
+      "failure_category": "",
+      "sql": "SELECT COUNT(DISTINCT \"seller_id\") FROM \"order_items\""
+    },
+    {
+      "id": "rows_seller_state",
+      "question": "sellers 表各 seller_state 的卖家数是多少？",
+      "ok": true,
+      "detail": "返回 23 行，期望 23 行",
+      "elapsed": 3.46,
+      "failure_category": "",
+      "sql": "SELECT \"seller_state\", COUNT(DISTINCT \"seller_id\") AS \"seller_count\" FROM \"sellers\" GROUP BY \"seller_state\""
+    },
+    {
+      "id": "rows_review_score",
+      "question": "order_reviews 表各 review_score 的评价数是多少？",
+      "ok": true,
+      "detail": "返回 5 行，期望 5 行",
+      "elapsed": 2.56,
+      "failure_category": "",
+      "sql": "SELECT \"review_score\", COUNT(*) AS \"review_count\" FROM \"order_reviews\" GROUP BY \"review_score\" ORDER BY \"review_score\""
+    },
+    {
+      "id": "rows_quarter_2018",
+      "question": "2018 年各季度的 orders 订单数是多少？",
+      "ok": true,
+      "detail": "返回 4 行，期望 4 行",
+      "elapsed": 2.61,
+      "failure_category": "",
+      "sql": "SELECT DATE_TRUNC('QUARTER', \"order_purchase_timestamp\") AS \"quarter\", COUNT(*) AS \"order_count\" FROM \"orders\" WHERE \"order_purchase_timestamp\" >= '2018-01-01' AND \"order_purchase_timestamp\" < '2019-01-01' GROUP BY DATE_TRUNC('QUARTER', \"order_purchase_timestamp\") ORDER BY \"quarter\""
+    },
+    {
+      "id": "top_products_items",
+      "question": "按 order_items 行数统计，列出前 10 个 product_id。",
+      "ok": true,
+      "detail": "期望 aca2eb7d00ea1a7b8ebd4e68314663af / 527.0000，实际 {'product_id': 'aca2eb7d00ea1a7b8ebd4e68314663af', 'order_item_count': 527} / 527.0000",
+      "elapsed": 2.66,
+      "failure_category": "",
+      "sql": "SELECT \"product_id\", COUNT(*) AS \"order_item_count\" FROM \"order_items\" GROUP BY \"product_id\" ORDER BY \"order_item_count\" DESC LIMIT 10"
+    },
+    {
+      "id": "top_customers_orders",
+      "question": "按客户统计订单数，列出订单数最多的前 10 个 customer_unique_id。",
+      "ok": true,
+      "detail": "期望 8d50f5eadf50201ccdcedfb9e2ac8455 / 17.0000，实际 {'customer_unique_id': '8d50f5eadf50201ccdcedfb9e2ac8455', 'order_count': 17} / 17.0000",
+      "elapsed": 3.06,
+      "failure_category": "",
+      "sql": "SELECT \"customers\".\"customer_unique_id\", COUNT(DISTINCT \"orders\".\"order_id\") AS \"order_count\" FROM \"customers\" JOIN \"orders\" ON \"customers\".\"customer_id\" = \"orders\".\"customer_id\" GROUP BY \"customers\".\"customer_unique_id\" ORDER BY \"order_count\" DESC LIMIT 10"
+    },
+    {
+      "id": "top_categories_freight",
+      "question": "按品类统计 order_items.freight_value 总和，列出前 10 个品类。",
+      "ok": true,
+      "detail": "期望 cama_mesa_banho / 204693.0400，实际 {'product_category_name': 'cama_mesa_banho', 'total_freight': 204693.04000000242} / 204693.0400",
+      "elapsed": 3.56,
+      "failure_category": "",
+      "sql": "SELECT p.\"product_category_name\", SUM(oi.\"freight_value\") AS total_freight FROM order_items AS oi JOIN products AS p ON oi.\"product_id\" = p.\"product_id\" GROUP BY p.\"product_category_name\" ORDER BY total_freight DESC LIMIT 10"
+    },
+    {
+      "id": "top_seller_states",
+      "question": "按 seller_state 统计卖家数，列出前 5 个州。",
+      "ok": true,
+      "detail": "期望 sp / 1849.0000，实际 {'seller_state': 'SP', 'seller_count': 1849} / 1849.0000",
+      "elapsed": 2.81,
+      "failure_category": "",
+      "sql": "SELECT \"seller_state\", COUNT(DISTINCT \"seller_id\") AS seller_count FROM \"sellers\" GROUP BY \"seller_state\" ORDER BY seller_count DESC LIMIT 5"
     }
   ],
   "notes": [
-    "Historical 20 cases have unverified provenance; strict formal score is new 20 only.",
+    "Historical 20 cases have unverified provenance; strict formal score is new 30 only.",
     "New cases authored manually and self-contained; reference SQL frozen after smoke.",
     "Olist is public data; training contamination cannot be ruled out."
   ]

@@ -1,15 +1,15 @@
 {
   "dataset": "Olist Brazilian E-Commerce",
-  "created_at": "2026-12-12T20:00:00+08:00",
-  "case_count": 40,
-  "new_case_count": 20,
+  "created_at": "2026-12-12T21:20:00+08:00",
+  "case_count": 50,
+  "new_case_count": 30,
   "historical_case_count": 20,
   "new_question_types": {
-    "分组多行": 4,
-    "TopN/分组排序": 11,
-    "标量聚合": 5
+    "分组多行": 7,
+    "TopN/分组排序": 15,
+    "标量聚合": 8
   },
-  "smoke_status": "40/40 passed before freeze",
+  "smoke_status": "50/50 passed before freeze",
   "note": "new cases authored manually by local agent against schema, self-contained and no hidden business rules; no LLM used for question or reference SQL; historical cases diagnostic only",
   "cases": [
     {
@@ -451,6 +451,116 @@
       "reference_sql": "SELECT c.customer_state AS 州, ROUND(SUM(p.payment_value), 2) AS 支付金额 FROM orders o JOIN customers c USING(customer_id) JOIN order_payments p USING(order_id) WHERE o.order_purchase_timestamp >= TIMESTAMP '2018-01-01' AND o.order_purchase_timestamp < TIMESTAMP '2019-01-01' GROUP BY 1 ORDER BY 支付金额 DESC LIMIT 5",
       "question_sha256": "d73a3d74d5e03e74caebbeb37750febc489801bc777e6158ed3ebf58a072d83d",
       "reference_sql_sha256": "3c857cc6e2d1cefaa0d1319378e58dcb8cbd0fdbadb6a1298e42281366e8862c"
+    },
+    {
+      "id": "scalar_2018_orders",
+      "question": "2018 年 orders 表的订单数是多少？",
+      "kind": "scalar",
+      "question_type": "标量聚合",
+      "source": "manual_local_agent",
+      "authoring_method": "manual_schema_review_no_llm",
+      "reference_sql": "SELECT COUNT(*) AS 订单数 FROM orders WHERE order_purchase_timestamp >= TIMESTAMP '2018-01-01' AND order_purchase_timestamp < TIMESTAMP '2019-01-01'",
+      "question_sha256": "09340eb235f24b498fb11a0d765623600cd3e8c96bb4f3d21af41e41fafeb263",
+      "reference_sql_sha256": "feb28d4a214c2518ec1fe3373a93b0bd9bef29c7c61fc15280f998fe2148c00c"
+    },
+    {
+      "id": "scalar_avg_freight",
+      "question": "order_items.freight_value 的平均值是多少？",
+      "kind": "scalar",
+      "question_type": "标量聚合",
+      "source": "manual_local_agent",
+      "authoring_method": "manual_schema_review_no_llm",
+      "reference_sql": "SELECT ROUND(AVG(freight_value), 4) AS 平均运费 FROM order_items",
+      "question_sha256": "5c74beaf497ed981c79b6b2470f77f8b58e01aca5980cd10fa1a61bbf44001ba",
+      "reference_sql_sha256": "0ec4608c755cc38ece2fc6933ba3348db88c5092ba49352257b3e114fba55a39"
+    },
+    {
+      "id": "scalar_distinct_sellers",
+      "question": "order_items 表中有多少个不同卖家？",
+      "kind": "scalar",
+      "question_type": "标量聚合",
+      "source": "manual_local_agent",
+      "authoring_method": "manual_schema_review_no_llm",
+      "reference_sql": "SELECT COUNT(DISTINCT seller_id) AS 卖家数 FROM order_items",
+      "question_sha256": "7e8476b3e1eb1847d38ca748d459fc6882ead0efc9ddfcbd6a420dd6876c542b",
+      "reference_sql_sha256": "8b692500b96a56a03695bd8c85b0f412892ff998ba12b1df6c3e5eb12c0a7536"
+    },
+    {
+      "id": "rows_seller_state",
+      "question": "sellers 表各 seller_state 的卖家数是多少？",
+      "kind": "rows",
+      "question_type": "分组多行",
+      "source": "manual_local_agent",
+      "authoring_method": "manual_schema_review_no_llm",
+      "reference_sql": "SELECT seller_state AS 卖家州, COUNT(*) AS 卖家数 FROM sellers GROUP BY 1 ORDER BY 卖家数 DESC",
+      "question_sha256": "98563d51174bf6e5ccbbf5ae7bba10466a9e0051894ba5a0b6b30a4a9df8739b",
+      "reference_sql_sha256": "fb62bfa058287e3a224ff15ab59a95e56991a57cca847abe8795d2de674d429f"
+    },
+    {
+      "id": "rows_review_score",
+      "question": "order_reviews 表各 review_score 的评价数是多少？",
+      "kind": "rows",
+      "question_type": "分组多行",
+      "source": "manual_local_agent",
+      "authoring_method": "manual_schema_review_no_llm",
+      "reference_sql": "SELECT review_score AS 评价分, COUNT(*) AS 评价数 FROM order_reviews GROUP BY 1 ORDER BY 评价分",
+      "question_sha256": "6fef5fac1e386c9abed6ca3399a5b450abf330bc52cabfc8222c1d0fb9a284a6",
+      "reference_sql_sha256": "f60aa9018a40e6b490725bb4a977063c3dd9670168994966036b7afd1df79c34"
+    },
+    {
+      "id": "rows_quarter_2018",
+      "question": "2018 年各季度的 orders 订单数是多少？",
+      "kind": "rows",
+      "question_type": "分组多行",
+      "source": "manual_local_agent",
+      "authoring_method": "manual_schema_review_no_llm",
+      "reference_sql": "SELECT DATE_TRUNC('quarter', order_purchase_timestamp) AS 季度, COUNT(*) AS 订单数 FROM orders WHERE order_purchase_timestamp >= TIMESTAMP '2018-01-01' AND order_purchase_timestamp < TIMESTAMP '2019-01-01' GROUP BY 1 ORDER BY 1",
+      "question_sha256": "394aa0b08843fb2d2b03d7fda1d20285e59dd4581a4b84c7f5aca23e85c2db41",
+      "reference_sql_sha256": "4e7b2daa8bce488a770ab888dbcf2445a53646d56c266c91ee3111387f9828d2"
+    },
+    {
+      "id": "top_products_items",
+      "question": "按 order_items 行数统计，列出前 10 个 product_id。",
+      "kind": "top",
+      "question_type": "TopN/分组排序",
+      "source": "manual_local_agent",
+      "authoring_method": "manual_schema_review_no_llm",
+      "reference_sql": "SELECT product_id AS 商品ID, COUNT(*) AS 商品行数 FROM order_items GROUP BY 1 ORDER BY 商品行数 DESC LIMIT 10",
+      "question_sha256": "ec1e4b8b00494acca9a777b4dc819e03935c0aa90f4c066126efe3ccfbde5d8c",
+      "reference_sql_sha256": "0b444a35a15a7c02da503e7ec1117b496cddd8f1b6652d2540a82b91a8b2fd93"
+    },
+    {
+      "id": "top_customers_orders",
+      "question": "按客户统计订单数，列出订单数最多的前 10 个 customer_unique_id。",
+      "kind": "top",
+      "question_type": "TopN/分组排序",
+      "source": "manual_local_agent",
+      "authoring_method": "manual_schema_review_no_llm",
+      "reference_sql": "SELECT c.customer_unique_id AS 客户ID, COUNT(DISTINCT o.order_id) AS 订单数 FROM orders o JOIN customers c USING(customer_id) GROUP BY 1 ORDER BY 订单数 DESC LIMIT 10",
+      "question_sha256": "49601aa1d10983e63d947678dbb251790e142e9904942a05b47ab453fd7eee6d",
+      "reference_sql_sha256": "517fa7a340b67b3338a137e2475b3d79cafddb9ed31df2c9050709c25be15cd1"
+    },
+    {
+      "id": "top_categories_freight",
+      "question": "按品类统计 order_items.freight_value 总和，列出前 10 个品类。",
+      "kind": "top",
+      "question_type": "TopN/分组排序",
+      "source": "manual_local_agent",
+      "authoring_method": "manual_schema_review_no_llm",
+      "reference_sql": "SELECT p.product_category_name AS 品类, ROUND(SUM(oi.freight_value), 2) AS 运费总额 FROM order_items oi JOIN products p USING(product_id) GROUP BY 1 ORDER BY 运费总额 DESC LIMIT 10",
+      "question_sha256": "b1eae307ec19646fd5ed354c306959d3c34a5e3f0eb58c0a5968b0319e0e428d",
+      "reference_sql_sha256": "db20d834880a9795696fd7f668078fe160293847bdbf1decc57b57e6f3a70ecc"
+    },
+    {
+      "id": "top_seller_states",
+      "question": "按 seller_state 统计卖家数，列出前 5 个州。",
+      "kind": "top",
+      "question_type": "TopN/分组排序",
+      "source": "manual_local_agent",
+      "authoring_method": "manual_schema_review_no_llm",
+      "reference_sql": "SELECT seller_state AS 卖家州, COUNT(*) AS 卖家数 FROM sellers GROUP BY 1 ORDER BY 卖家数 DESC LIMIT 5",
+      "question_sha256": "84f1fe31b26d3cb529ecb2ff1e5b0ce128d4ec7713dff7ee7165505eea8c25d8",
+      "reference_sql_sha256": "0567e0d543dde11482d82b8021872509085bddeee85b7479d59e63b3e60dc935"
     }
   ]
 }

@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from olist_eval import CASES  # noqa: E402
 
-FREEZE = HERE / "olist_40_freeze.json"
+FREEZE = HERE / "olist_50_freeze.json"
 
 
 def digest(text: str) -> str:
