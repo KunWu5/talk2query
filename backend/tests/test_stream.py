@@ -10,7 +10,7 @@ def test_stream_event_sequence(monkeypatch):
     monkeypatch.setattr(main, "retrieve", lambda question: [])
     monkeypatch.setattr(main, "validate_sql", lambda sql: sql)
     monkeypatch.setattr(main, "execute", lambda sql: [{"指标": 1}])
-    monkeypatch.setattr(main.adapter, "generate_sql", lambda q, docs, ctx: "SELECT 1")
+    monkeypatch.setattr(main.adapter, "generate_sql", lambda q, docs, ctx, strict=False: "SELECT 1")
     monkeypatch.setattr(main.adapter, "generate_summary", lambda q, sql, rows: "事实：1。")
 
     with TestClient(main.app) as client:

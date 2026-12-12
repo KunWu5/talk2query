@@ -56,12 +56,12 @@ def db_path() -> Path:
     return ROOT / rel
 
 
-def build_schema_prompt() -> str:
+def build_schema_prompt(strict: bool = False) -> str:
     lines = ["可用表与字段："]
     for t in get_schema().get("tables", []):
         cols = ", ".join(f"{c['name']}({c.get('type', 'text')})" for c in t.get("columns", []))
         lines.append(f"{t['name']}({cols})")
-        if t.get("description"):
+        if t.get("description") and not strict:
             lines.append(f"  -- {t['description']}")
     rels = get_schema().get("relationships", [])
     if rels:
@@ -97,13 +97,18 @@ def build_knowledge() -> List[Dict[str, str]]:
     return docs
 
 
-def build_sql_system_prompt() -> str:
+def build_sql_system_prompt(strict: bool = False) -> str:
     tables = "、".join(table_names())
     rules = "\n".join(f"- {r['title']}：{r['text']}" for r in get_schema().get("rules", []))
-    return (
+    base = (
         f"你是 Text-to-SQL 助手。只输出一条合法的 SELECT 语句，不要解释、不要 markdown 代码块、不要分号结尾。"
         f"只能查询这些表：{tables}。字段名用双引号包裹。"
-        f"必须遵守以下业务规则：\n{rules}\n"
+    )
+    if strict:
+        return base + "\n只输出 SQL。"
+    return (
+        base +
+        f"\n必须遵守以下业务规则：\n{rules}\n"
         "结果自解释规则：如果问题只按一个分类维度做等值筛选（例如 Country = 'Netherlands'），"
         "并且 SELECT 只有聚合指标，则把这个分类维度加入 SELECT，并按它 GROUP BY；"
         "除非用户明确要求跨该维度汇总，或问题包含多个分类维度。"

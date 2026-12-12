@@ -77,6 +77,8 @@ def startup() -> None:
 class AskRequest(BaseModel):
     question: str
     context: Optional[List[Dict[str, str]]] = None
+    strict_schema: bool = False
+    skip_cache: bool = False
 
 
 class ImportAnalyzeRequest(BaseModel):
@@ -543,7 +545,7 @@ def ask(req: AskRequest) -> Dict:
     t0 = time.monotonic()
     log_id = start_query(question, None, profile=profile)
 
-    cached = cache.get(key)
+    cached = None if req.skip_cache else cache.get(key)
     if cached:
         finish_query(log_id, question, cached.get("sql"), "success",
                      rows=len(cached.get("rows") or []), profile=profile,
@@ -551,11 +553,11 @@ def ask(req: AskRequest) -> Dict:
                      cache_hit=1)
         return {**cached, "cached": True}
 
-    docs = retrieve(question)
+    docs = [] if req.strict_schema else retrieve(question)
     sql = None
     raw_sql = None
     try:
-        raw_sql = adapter.generate_sql(question, docs, context)
+        raw_sql = adapter.generate_sql(question, docs, context, strict=req.strict_schema)
         sql = validate_sql(raw_sql)
         rows: List[Dict] = execute(sql)
         summary = adapter.generate_summary(question, sql, rows)
@@ -569,7 +571,8 @@ def ask(req: AskRequest) -> Dict:
             "summary": summary,
             "source_info": build_source_info(sql, docs),
         }
-        cache.set(key, payload)
+        if not req.skip_cache:
+            cache.set(key, payload)
         finish_query(log_id, question, sql, "success", rows=len(rows),
                      profile=profile, duration_ms=int((time.monotonic() - t0) * 1000))
         return payload
@@ -606,7 +609,7 @@ async def ask_stream(req: AskRequest):
             return
         t0 = time.monotonic()
         log_id = start_query(question, None, profile=profile)
-        cached = cache.get(key)
+        cached = None if req.skip_cache else cache.get(key)
         if cached:
             finish_query(log_id, question, cached.get("sql"), "success",
                          rows=len(cached.get("rows") or []), profile=profile,
@@ -622,12 +625,12 @@ async def ask_stream(req: AskRequest):
         first_token_ms = 0
         try:
             yield _sse("status", {"step": 1, "label": "RAG 检索"})
-            docs = retrieve(question)
+            docs = [] if req.strict_schema else retrieve(question)
             yield _sse("docs", {"docs": docs})
 
             yield _sse("status", {"step": 2, "label": "拼接提示词"})
             yield _sse("status", {"step": 3, "label": "生成 SQL"})
-            raw_sql = adapter.generate_sql(question, docs, context)
+            raw_sql = adapter.generate_sql(question, docs, context, strict=req.strict_schema)
 
             yield _sse("status", {"step": 4, "label": "SQL 校验"})
             sql = validate_sql(raw_sql)
@@ -660,7 +663,8 @@ async def ask_stream(req: AskRequest):
             }
             tokens = _tokens(question, " ".join(d.get("text", "") for d in docs), sql, summary)
             cost = _cost(tokens)
-            cache.set(key, {k: v for k, v in payload.items() if k != "cached"})
+            if not req.skip_cache:
+                cache.set(key, {k: v for k, v in payload.items() if k != "cached"})
             finish_query(log_id, question, sql, "success", rows=len(rows),
                          profile=profile, duration_ms=int((time.monotonic() - t0) * 1000),
                          first_token_ms=first_token_ms, tokens=tokens, cost=cost)

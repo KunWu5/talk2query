@@ -17,6 +17,7 @@ import duckdb
 
 DB = os.getenv("OLIST_DB", "/app/data/profiles/olist/data.duckdb")
 API = "http://127.0.0.1:8000/api/ask"
+STRICT_SCHEMA = os.getenv("OLIST_STRICT", "1") != "0"
 
 VALID = "o.order_status NOT IN ('canceled','unavailable')"
 SELLER_REVIEWS = """
@@ -115,7 +116,11 @@ def norm_percent(value: float, expected: float) -> float:
 
 
 def api_ask(question: str) -> Dict[str, Any]:
-    body = json.dumps({"question": question}, ensure_ascii=False).encode("utf-8")
+    body = json.dumps({
+        "question": question,
+        "strict_schema": STRICT_SCHEMA,
+        "skip_cache": True,
+    }, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(API, data=body, headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(req, timeout=120) as resp:
         return json.loads(resp.read().decode("utf-8"))

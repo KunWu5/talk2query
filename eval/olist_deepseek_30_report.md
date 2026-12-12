@@ -1,3 +1,6 @@
+> 诊断版（非严格防泄露）：本报告使用 RAG 提示词且未禁用缓存。  
+> 严格正式成绩见 `eval/olist_deepseek_30_strict_report.md`；正式成绩只统计新增 10 题。
+
 # Olist 真实模型评测报告（DeepSeek 30 题）
 
 ## 基本信息

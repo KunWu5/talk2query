@@ -100,8 +100,8 @@ flowchart LR
 - **结果解读**：按「事实 / 业务发现 / 验证建议」三段输出，业务发现不只复述最高/最低，而是指出集中度、结构差异或风险，并明确提示需要补充的数据
 - **查询审计**：每次请求记录问题、SQL、状态、行数和耗时（审计日志使用独立 SQLite 文件）
 - **失败分析面板**：`/dashboard` 展示成功率、失败原因和最近查询
-- **评测**：规则适配器 60 题、DeepSeek Olist 30 题（28/30）、检索 20 题；三套口径见「测试与评测」
-- **测试与 CI**：pytest（24 个测试）+ GitHub Actions
+- **评测**：规则适配器 60 题；Olist 严格防泄露新增 10 题（DeepSeek 6/10）；检索 20 题；口径见「测试与评测」
+- **测试与 CI**：pytest（26 个测试）+ GitHub Actions
 - **Docker**：`docker compose up --build` 一条命令启动
 
 ## 目录结构
@@ -517,21 +517,24 @@ BAAI/bge-reranker-v2-m3-int8
 | 评测 | 被测对象 | 题量 | 判定方式 | 成绩 |
 |---|---|---:|---|---|
 | 规则适配器 | `RuleBasedAdapter` | 60 | 模板匹配 / AST 等价 | 60/60 |
-| Olist SQL | DeepSeek API（`deepseek-chat`） | 30 | DuckDB 执行结果比对 | 28/30 |
+| Olist 严格防泄露 | DeepSeek API（`deepseek-chat`） | 新增 10 | 冻结参考 SQL + DuckDB 执行结果比对 | 6/10 |
+| Olist 全量诊断 | DeepSeek API（`deepseek-chat`） | 30 | 同上；历史 20 题题源待核 | 19/30 |
 | 检索 | BM25 / Hybrid / Hybrid+Rerank | 20 | hit@5 / MRR | 见「检索评测」 |
 
 说明：
 
 ```text
 60/60 是规则适配器在模板改写句上的成绩，不代表真实 LLM 效果。
-Olist 30 题是 DeepSeek API 的真实模型评测，不是本地模型。
+Olist 严格防泄露正式成绩只统计新增 10 题；历史 20 题不计入正式成绩。
+此前 28/30 是非严格 RAG 提示词下的内部诊断，不作为正式结果。
 ```
 
 Olist 真实模型报告：
 
 ```text
-eval/olist_deepseek_30_report.md
-eval/olist_deepseek_30_result.json
+eval/olist_deepseek_30_strict_report.md
+eval/olist_deepseek_30_strict_result.json
+eval/olist_30_freeze.json
 ```
 
 运行：
@@ -544,6 +547,7 @@ python backend/eval/evaluate.py
 ```bash
 # 30 题 Olist 评测（需先切到 olist profile）
 python eval/olist_smoke.py --db data/profiles/olist/data.duckdb
+python eval/verify_olist_freeze.py
 python eval/olist_eval.py
 ```
 

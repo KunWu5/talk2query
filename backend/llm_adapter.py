@@ -34,7 +34,8 @@ SUMMARY_SYSTEM = (
 
 
 def build_sql_prompt(question: str, docs: List[Dict[str, str]],
-                     context: List[Dict[str, str]] | None = None) -> str:
+                     context: List[Dict[str, str]] | None = None,
+                     strict: bool = False) -> str:
     refs = "\n".join(f"[{d['type']}] {d['title']}: {d['text']}" for d in docs)
     history = ""
     if context:
@@ -50,14 +51,15 @@ def build_sql_prompt(question: str, docs: List[Dict[str, str]],
             "要结合上一轮 SQL 补全；如果当前问题是明确的新问题，则不要强行沿用上一轮的限制。"
             "只输出当前这一问对应的完整 SELECT。"
         )
-    return f"用户问题：{question}{history}\n\n检索到的资料：\n{refs}\n\n{build_schema_prompt()}\n\n请输出 SQL："
+    return f"用户问题：{question}{history}\n\n检索到的资料：\n{refs}\n\n{build_schema_prompt(strict=strict)}\n\n请输出 SQL："
 
 
 class RuleBasedAdapter:
     """规则版：覆盖常见问法，保证项目零配置可运行。"""
 
     def generate_sql(self, question: str, docs: List[Dict[str, str]] = None,
-                     context: List[Dict[str, str]] | None = None) -> str:
+                     context: List[Dict[str, str]] | None = None,
+                     strict: bool = False) -> str:
         for item in templates():
             if re.search(item["pattern"], question, flags=re.I):
                 return item["sql"].strip()
@@ -97,10 +99,11 @@ class OpenAICompatibleAdapter:
         return resp.json()["choices"][0]["message"]["content"].strip()
 
     def generate_sql(self, question: str, docs: List[Dict[str, str]] = None,
-                     context: List[Dict[str, str]] | None = None) -> str:
+                     context: List[Dict[str, str]] | None = None,
+                     strict: bool = False) -> str:
         return self._chat(
-            build_sql_system_prompt(),
-            build_sql_prompt(question, docs or [], context or []),
+            build_sql_system_prompt(strict=strict),
+            build_sql_prompt(question, docs or [], context or [], strict=strict),
         )
 
     def generate_summary(self, question: str, sql: str, rows: List[Dict]) -> str:
