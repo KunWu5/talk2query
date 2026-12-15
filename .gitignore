@@ -22,3 +22,5 @@ Thumbs.db
 
 # 日志
 *.log
+.env.qwen
+.env.qwen.local
