@@ -213,6 +213,8 @@ def classify_failure(case: Dict[str, Any], answer: Dict[str, Any], detail: str) 
     # 标量题返回多行，属于聚合粒度/结果形态错误，不是口径缺失。
     if case.get("kind") == "scalar" and len(rows) != 1:
         return "聚合错"
+    if "答案没有数值" in detail:
+        return "聚合错"
     if any(k in text for k in ("binder error", "parser error", "syntax", "ambiguous")):
         return "语法或执行失败"
     if any(k in text for k in ("does not exist", "no such table", "not found")):

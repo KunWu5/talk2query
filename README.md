@@ -517,7 +517,8 @@ BAAI/bge-reranker-v2-m3-int8
 | 评测 | 被测对象 | 题量 | 判定方式 | 成绩 |
 |---|---|---:|---|---|
 | 规则适配器 | `RuleBasedAdapter` | 60 | 模板匹配 / AST 等价 | 60/60 |
-| Olist 严格防泄露 | DeepSeek API（`deepseek-chat`） | 新增 30 | 冻结参考 SQL + DuckDB 执行结果比对 | 29/30 |
+| Olist 严格防泄露（DeepSeek） | DeepSeek API（`deepseek-chat`） | 新增 30 | 冻结参考 SQL + DuckDB 执行结果比对 | 29/30 |
+| Olist 严格防泄露（Qwen） | 阿里云百炼（`qwen-plus`） | 新增 30 | 同上 | 27/30 |
 | Olist 全量诊断 | DeepSeek API（`deepseek-chat`） | 50 | 同上；历史 20 题题源待核 | 43/50 |
 | 检索 | BM25 / Hybrid / Hybrid+Rerank | 20 | hit@5 / MRR | 见「检索评测」 |
 
@@ -534,6 +535,8 @@ Olist 真实模型报告：
 ```text
 eval/olist_deepseek_50_strict_report.md
 eval/olist_deepseek_50_strict_result.json
+eval/olist_qwen_50_strict_report.md
+eval/olist_qwen_50_strict_result.json
 eval/olist_50_freeze.json
 ```
 
