@@ -8,9 +8,23 @@ let lastSql = '';
 let conversation = [];
 
 /* ---------- 通用 UI ---------- */
+function updateChainState() {
+  const el = $('chainState');
+  if (!el) return;
+  const cls = [...document.querySelectorAll('#steps li')].map(li => li.className);
+  if (!cls.length) return;
+  let text = '未开始';
+  if (cls.some(c => c.includes('err'))) text = '执行失败';
+  else if (cls.some(c => c.includes('active'))) text = '进行中';
+  else if (cls.every(c => c.includes('done'))) text = '已完成';
+  else if (cls.some(c => c.includes('done'))) text = '部分完成';
+  el.textContent = text;
+  el.className = 'pill' + (text === '已完成' ? ' ok' : text === '执行失败' ? ' err' : '');
+}
 function setStep(i, state) {
   const li = document.querySelector(`[data-step="${i}"]`);
   if (li) li.className = state;
+  updateChainState();
 }
 function resetSteps() {
   for (let i = 0; i < 7; i++) setStep(i, '');
@@ -29,7 +43,15 @@ function setBackendStatus(text, ok) {
 }
 
 /* ---------- 视图切换 ---------- */
-const VIEWS = ['workbench', 'profiles', 'import', 'history', 'logs'];
+const VIEWS = ['workbench', 'profiles', 'import', 'history', 'logs', 'chain'];
+const VIEW_META = {
+  workbench: ['问数工作台', '自然语言提问 → 检索口径 → SQL 校验 → DuckDB 执行 → 结果解读'],
+  profiles: ['数据源', '查看、切换或删除本地导入的数据源，含当前数据源与运行环境'],
+  import: ['导入数据', '上传 CSV / Excel / ZIP，自动识别字段与表关系，可选标准化清洗'],
+  history: ['查询历史', '当前数据源最近问过的问题，可回填问题或重新执行'],
+  logs: ['日志分析', '成功率、P95 时延、缓存命中率与失败原因分布'],
+  chain: ['链路状态', '一次提问从自然语言输入到结果解读的 7 个步骤'],
+};
 let currentView = 'workbench';
 
 function showView(name) {
@@ -42,6 +64,9 @@ function showView(name) {
   document.querySelectorAll('.nav-item').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.view === name);
   });
+  const meta = VIEW_META[name] || VIEW_META.workbench;
+  if ($('pageTitle')) $('pageTitle').textContent = meta[0];
+  if ($('pageSubtitle')) $('pageSubtitle').textContent = meta[1];
   if (name === 'profiles') loadProfiles();
   if (name === 'history') setHistoryMode('recent');
   if (name === 'logs') $('logsFrame').src = '/dashboard?embed=1';
@@ -1303,7 +1328,6 @@ function closeHistory() {
   showView('workbench');
 }
 
-$('historyClose').onclick = closeHistory;
 $('historyRecentTab').onclick = () => setHistoryMode('recent');
 $('historyFavTab').onclick = () => setHistoryMode('favorites');
 
@@ -1699,7 +1723,6 @@ function renderSuggestions(data) {
     `<b>示例问题</b>：${escapeHtml(examples)}`;
 }
 
-$('importClose').onclick = closeImport;
 $('cancelImportFooter').onclick = cancelImport;
 $('clearImportFile').onclick = clearSelectedFile;
 $('importFile').addEventListener('change', () => {
@@ -2180,7 +2203,6 @@ async function deleteProfile(name, btn) {
   }
 }
 
-$('profilesClose').onclick = () => showView('workbench');
 $('profilesRefresh').onclick = loadProfiles;
 $('profileBack').onclick = showProfilesList;
 document.querySelectorAll('.nav-item').forEach(btn => {

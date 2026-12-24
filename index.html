@@ -5,42 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
   <title>语询 Talk2Query</title>
-  <link rel="stylesheet" href="./src/styles.css?v=20261224c" />
+  <link rel="stylesheet" href="./src/styles.css?v=20261224f" />
 </head>
 <body>
-  <header>
-    <div class="header-brand">
-      <h1>语询 Talk2Query</h1>
-    </div>
-    <div class="top-actions">
-      <span id="backendStatus" class="status">后端连接中…</span>
-    </div>
-  </header>
-
   <div class="app-shell">
     <aside class="sidebar" id="mainNav">
-      <nav class="nav-sidebar" aria-label="主导航">
-        <button class="nav-item active" data-view="workbench" type="button">工作台</button>
-        <button class="nav-item" data-view="profiles" type="button">数据源</button>
-        <button class="nav-item" data-view="import" type="button">导入数据</button>
-        <button class="nav-item" data-view="history" type="button">查询历史</button>
-        <button class="nav-item" data-view="logs" type="button">日志分析</button>
-      </nav>
-      <div class="card pipeline-card">
-        <h2>链路状态</h2>
-        <ul class="steps" id="steps">
-          <li data-step="0"><span class="dot"></span><span>自然语言输入</span></li>
-          <li data-step="1"><span class="dot"></span><span>后端 RAG 检索</span></li>
-          <li data-step="2"><span class="dot"></span><span>拼接提示词</span></li>
-          <li data-step="3"><span class="dot"></span><span>LLM 生成 SQL</span></li>
-          <li data-step="4"><span class="dot"></span><span>SQL 校验</span></li>
-          <li data-step="5"><span class="dot"></span><span>DuckDB 执行</span></li>
-          <li data-step="6"><span class="dot"></span><span>结果 + 自然语言总结</span></li>
-        </ul>
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l3-4 3 2 4-5"/></svg></span>
+        <div class="brand-text">
+          <h1>语询 Talk2Query</h1>
+          <p>自然语言问数工作台</p>
+        </div>
       </div>
+      <nav class="nav-sidebar" aria-label="主导航">
+        <button class="nav-item active" data-view="workbench" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9.5 20v-6h5v6"/></svg><span>工作台</span></button>
+        <button class="nav-item" data-view="profiles" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg><span>数据源</span></button>
+        <button class="nav-item" data-view="import" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><span>导入数据</span></button>
+        <button class="nav-item" data-view="history" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>查询历史</span></button>
+        <button class="nav-item" data-view="logs" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="m7.5 15 3-4 3 2 4-5.5"/></svg><span>日志分析</span></button>
+        <button class="nav-item" data-view="chain" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5.5" r="2.2"/><circle cx="6" cy="18.5" r="2.2"/><circle cx="18" cy="12" r="2.2"/><path d="M8.2 5.5h4.3a3 3 0 0 1 3 3v1"/><path d="M8.2 18.5h4.3a3 3 0 0 0 3-3v-1"/></svg><span>链路状态</span></button>
+      </nav>
+      <div class="sidebar-foot">v2026.12 · 本地演示版</div>
     </aside>
 
-    <main class="content">
+    <div class="main">
+      <div class="pagebar">
+        <div class="page-title">
+          <h2 id="pageTitle">问数工作台</h2>
+          <p id="pageSubtitle">自然语言提问 → 检索口径 → SQL 校验 → DuckDB 执行 → 结果解读</p>
+        </div>
+        <span id="backendStatus" class="status">后端连接中…</span>
+      </div>
+      <main class="content">
       <section id="view-workbench" class="view">
         <div class="workbench-grid">
           <div class="card main-card">
@@ -105,13 +101,6 @@
 
       <section id="view-import" class="view hidden">
         <div class="import-panel view-panel">
-          <div class="import-head">
-            <div>
-              <h3>导入数据</h3>
-              <p>上传 CSV / Excel / ZIP，自动识别字段和表关系；可选标准化清洗并预览前后样例。</p>
-            </div>
-            <button id="importClose" class="view-back" type="button">返回工作台</button>
-          </div>
       <div class="import-body">
         <div class="import-row">
           <label class="import-label">数据文件</label>
@@ -175,13 +164,6 @@
 
       <section id="view-profiles" class="view hidden">
         <div class="import-panel view-panel profile-panel">
-          <div class="import-head">
-            <div>
-              <h3>数据源</h3>
-              <p>切换、查看或删除本地导入的 profile。</p>
-            </div>
-            <button id="profilesClose" class="view-back" type="button">返回工作台</button>
-          </div>
           <div class="import-body">
             <div class="source-facts">
               <div class="facts-title">当前数据源</div>
@@ -208,13 +190,6 @@
 
       <section id="view-history" class="view hidden">
         <div class="import-panel view-panel history-panel">
-          <div class="import-head">
-            <div>
-              <h3>查询历史</h3>
-              <p>查看当前数据源最近问过的问题，点击可直接回填。</p>
-            </div>
-            <button id="historyClose" class="view-back" type="button">返回工作台</button>
-          </div>
       <div class="import-body">
         <div class="history-tabs">
           <button id="historyRecentTab" class="active">最近查询</button>
@@ -228,7 +203,29 @@
       <section id="view-logs" class="view hidden">
         <iframe id="logsFrame" class="logs-frame" title="查询日志与失败分析"></iframe>
       </section>
-    </main>
+
+      <section id="view-chain" class="view hidden">
+        <div class="card chain-card">
+          <div class="chain-head">
+            <div>
+              <h3>一次提问的完整链路</h3>
+              <p>每次提问从自然语言输入到结果解读共 7 步，状态随提问实时更新。</p>
+            </div>
+            <span id="chainState" class="pill">未开始</span>
+          </div>
+          <ul class="steps chain-steps" id="steps">
+            <li data-step="0"><span class="dot"></span><div class="chain-text"><b>自然语言输入</b><span>输入业务问题，自动带入最近 3 轮上下文</span></div></li>
+            <li data-step="1"><span class="dot"></span><div class="chain-text"><b>后端 RAG 检索</b><span>BM25 + 向量召回，RRF 融合后重排取 TopK</span></div></li>
+            <li data-step="2"><span class="dot"></span><div class="chain-text"><b>拼接提示词</b><span>问题 + 检索资料 + Schema 字段与口径规则</span></div></li>
+            <li data-step="3"><span class="dot"></span><div class="chain-text"><b>LLM 生成 SQL</b><span>模型只输出一条 SELECT 语句</span></div></li>
+            <li data-step="4"><span class="dot"></span><div class="chain-text"><b>SQL 校验</b><span>sqlglot AST 只读校验、表白名单、LIMIT 与超时</span></div></li>
+            <li data-step="5"><span class="dot"></span><div class="chain-text"><b>DuckDB 执行</b><span>本地只读执行并限制返回行数</span></div></li>
+            <li data-step="6"><span class="dot"></span><div class="chain-text"><b>结果 + 自然语言总结</b><span>结果表、图表与「事实 / 业务发现 / 验证建议」</span></div></li>
+          </ul>
+        </div>
+      </section>
+      </main>
+    </div>
   </div>
 
   <div id="chartModal" class="import-overlay hidden">
@@ -267,6 +264,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261224c"></script>
+  <script type="module" src="./src/main.js?v=20261224f"></script>
 </body>
 </html>
