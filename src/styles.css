@@ -1,9 +1,9 @@
-:root{--bg:#f6f7fb;--panel:#fff;--line:#e5e7eb;--text:#111827;--muted:#6b7280;--blue:#2563eb;--blue2:#1d4ed8;--green:#059669;--red:#dc2626;--amber:#d97706;--shadow:0 1px 3px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.04);--sidebar-w:270px;--page-pad:20px;--card-head-pad:18px}
+:root{--bg:#f6f7fb;--panel:#fff;--line:#e5e7eb;--text:#111827;--muted:#6b7280;--blue:#2563eb;--blue2:#1d4ed8;--green:#059669;--red:#dc2626;--amber:#d97706;--shadow:0 1px 3px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.04);--sidebar-w:270px;--nav-w:200px;--page-pad:20px;--card-head-pad:18px}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
 header{background:#111827;color:#fff;padding:20px 30px 20px var(--page-pad);display:flex;align-items:center;justify-content:space-between}
 header h1{font-size:24px;margin:0;font-weight:600;line-height:1.2}
 header .sub{color:#9ca3af;font-size:13px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.header-brand{width:var(--sidebar-w);flex:none;text-align:left;padding-left:var(--card-head-pad);min-width:0}
+.header-brand{flex:none;text-align:left;padding-left:var(--card-head-pad);min-width:0}
 .header-brand h1{font-size:24px}
 .header-brand .sub{margin-left:0}
 .top-actions{display:flex;gap:14px;align-items:center}
@@ -15,9 +15,10 @@ button:hover{border-color:#c7d2fe;background:#f8faff}
 button.primary{background:var(--blue);border-color:var(--blue);color:#fff}button.primary:hover{background:var(--blue2)}
 button:disabled{opacity:.55;cursor:not-allowed}
 select{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff;font-size:15px}
-.layout{display:grid;grid-template-columns:var(--sidebar-w) minmax(0,1fr) 420px;gap:18px;padding:var(--page-pad);width:100%;max-width:1900px;margin:0 auto;min-height:calc(100vh - 76px);align-items:stretch}
+.app-shell{display:grid;grid-template-columns:var(--nav-w) minmax(0,1fr);gap:16px;padding:var(--page-pad);width:100%;max-width:1900px;margin:0 auto;min-height:calc(100vh - 76px);align-items:stretch}
+.content{display:flex;flex-direction:column;min-width:0}
+.view{display:flex;flex-direction:column;gap:16px;min-width:0;flex:1}
 .sidebar{display:flex;flex-direction:column;gap:16px;min-width:0}
-.sidebar .card:last-child{flex:1}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
 .main-card,.summary-card{display:flex;flex-direction:column;min-width:0}
 .main-card .pad{flex:1}
@@ -229,9 +230,38 @@ td.empty{color:#9ca3af;font-style:italic}
 .fq-nulls{display:flex;flex-wrap:wrap;gap:4px;padding:6px 9px;font-size:11.5px;color:#9ca3af}
 .fq-null{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:5px;padding:1px 6px}
 
+/* 左侧导航 */
+.nav-sidebar{align-self:start;position:sticky;top:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:10px;gap:4px}
+.nav-item{border:0;background:transparent;border-radius:9px;padding:11px 13px;font-size:15px;color:#4b5563;text-align:left;width:100%;justify-content:flex-start;font-weight:500;line-height:1.4}
+.nav-item:hover{background:#f3f6ff;color:var(--blue2);border:0}
+.nav-item.active{background:#eef2ff;color:var(--blue2);font-weight:600}
+
+/* 工作台链路步骤条（横向） */
+.pipeline-card{flex:none;overflow:hidden}
+.steps.horizontal{display:flex;flex-wrap:nowrap;margin:0;padding:0}
+.steps.horizontal li{flex:1;min-width:0;display:flex;align-items:center;gap:7px;padding:11px 12px;border-bottom:0;border-right:1px solid var(--line);font-size:13px;color:#6b7280;white-space:nowrap;overflow:hidden;line-height:1.4}
+.steps.horizontal li:last-child{border-right:0}
+.steps.horizontal li>span:last-child{overflow:hidden;text-overflow:ellipsis}
+.steps.horizontal .dot{margin-top:0;width:9px;height:9px}
+.steps.horizontal li.active{color:var(--blue2);font-weight:600;background:#f5f8ff;box-shadow:inset 0 -2px 0 var(--blue)}
+.steps.horizontal li.done{color:#166534}
+.steps.horizontal li.err{color:var(--red)}
+.workbench-grid{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:16px;align-items:stretch;min-height:0;flex:1}
+
+/* 内嵌视图面板 */
+.view .import-panel.view-panel{width:100%;max-height:none;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);flex:1;min-height:0}
+.view-back{border:1px solid var(--line);background:#fff;padding:6px 12px;font-size:12.5px;color:#4b5563;border-radius:8px;white-space:nowrap;flex:none}
+.view-back:hover{border-color:#c7d2fe;background:#f8faff}
+.source-facts{border:1px solid var(--line);border-radius:10px;background:#fafafa;padding:12px 14px;margin-bottom:16px}
+.facts-title{font-size:13px;font-weight:600;color:#374151;margin-bottom:6px}
+.env-details{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+.env-details summary{cursor:pointer;font-size:12.5px;font-weight:600;color:#475569}
+.env-details[open] summary{margin-bottom:6px}
+.logs-frame{width:100%;flex:1;min-height:calc(100vh - 150px);border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:var(--shadow)}
+
 @media (max-width:1300px){
-  :root{--sidebar-w:220px;--page-pad:14px}
-  .layout{grid-template-columns:var(--sidebar-w) minmax(0,1fr) 360px;gap:14px;padding:var(--page-pad)}
+  :root{--nav-w:176px;--page-pad:14px}
+  .workbench-grid{grid-template-columns:minmax(0,1fr) 360px;gap:14px}
   .pad{padding:17px}
   header{padding:18px 22px 18px var(--page-pad)}
   header h1,.header-brand h1{font-size:22px}
@@ -243,9 +273,15 @@ td.empty{color:#9ca3af;font-style:italic}
   header{height:60px;padding:0 24px 0 var(--page-pad)}
   header h1,.header-brand h1{font-size:20px}
   header .sub,.header-brand .sub{font-size:12px;margin-top:1px}
-  .layout{height:calc(100vh - 60px);min-height:0;padding:var(--page-pad);gap:12px;overflow:hidden}
-  .sidebar{gap:10px;overflow:auto}
-  .sidebar .card{flex:none}
+  .app-shell{height:calc(100vh - 60px);min-height:0;padding:var(--page-pad);gap:12px;overflow:hidden}
+  .content{height:100%;overflow:hidden}
+  .view{flex:1;min-height:0;gap:12px}
+  .workbench-grid{flex:1;min-height:0;gap:12px;grid-template-columns:minmax(0,1fr) 400px}
+  .nav-sidebar{overflow:auto;padding:8px;gap:3px}
+  .nav-item{padding:9px 11px;font-size:13.5px}
+  .steps.horizontal li{padding:8px 10px;font-size:12.5px}
+  .logs-frame{min-height:0}
+  .source-facts{padding:10px 12px;margin-bottom:12px}
   .main-card .pad{overflow:auto}
   .card h2{font-size:14.5px;padding:8px 12px}
   .pad{padding:12px}

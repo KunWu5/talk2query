@@ -28,6 +28,25 @@ function setBackendStatus(text, ok) {
   el.className = 'status ' + (ok ? 'ok' : 'err');
 }
 
+/* ---------- 视图切换 ---------- */
+const VIEWS = ['workbench', 'profiles', 'import', 'history', 'logs'];
+let currentView = 'workbench';
+
+function showView(name) {
+  if (!VIEWS.includes(name)) name = 'workbench';
+  currentView = name;
+  VIEWS.forEach(v => {
+    const el = $('view-' + v);
+    if (el) el.classList.toggle('hidden', v !== name);
+  });
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.view === name);
+  });
+  if (name === 'profiles') loadProfiles();
+  if (name === 'history') setHistoryMode('recent');
+  if (name === 'logs') $('logsFrame').src = '/dashboard?embed=1';
+}
+
 async function request(path, options = {}) {
   const resp = await fetch(API_BASE + path, {
     headers: { 'Content-Type': 'application/json' },
@@ -985,7 +1004,8 @@ async function loadMeta() {
       `<b>数据源</b>：${profile}<br>` +
       `<b>数据表</b>：${(health.tables || []).length} 张 · ${tables}<br>` +
       `<b>知识库</b>：${(schema.knowledge || []).length} 条<br>` +
-      `<b>数据库</b>：<span class="meta-path" title="${db}">${dbName}</span><br>` +
+      `<b>数据库</b>：<span class="meta-path" title="${db}">${dbName}</span>`;
+    $('envMeta').innerHTML =
       `<b>适配器</b>：${health.adapter || '未知'}<br>` +
       `<b>检索</b>：${retrievalText}<br>` +
       `<b>缓存</b>：${cacheText}<br>` +
@@ -1008,6 +1028,7 @@ async function loadMeta() {
   } catch (e) {
     setBackendStatus('后端未连接', false);
     $('dataMeta').textContent = '无法连接后端：' + e.message;
+    $('envMeta').textContent = '';
     msg('无法连接后端：' + e.message, 'err');
   }
 }
@@ -1275,17 +1296,14 @@ function setHistoryMode(mode) {
 }
 
 function openHistory() {
-  $('historyModal').classList.remove('hidden');
-  setHistoryMode('recent');
+  showView('history');
 }
 
 function closeHistory() {
-  $('historyModal').classList.add('hidden');
+  showView('workbench');
 }
 
-$('historyBtn').onclick = openHistory;
 $('historyClose').onclick = closeHistory;
-$('historyModal').onclick = (e) => { if (e.target === $('historyModal')) closeHistory(); };
 $('historyRecentTab').onclick = () => setHistoryMode('recent');
 $('historyFavTab').onclick = () => setHistoryMode('favorites');
 
@@ -1453,13 +1471,13 @@ function resetImportState() {
 
 function openImport() {
   resetImportState();
-  $('importModal').classList.remove('hidden');
+  showView('import');
 }
 
 function cancelImport() {
   const importId = importState?.import_id;
   resetImportState();
-  $('importModal').classList.add('hidden');
+  showView('workbench');
   removeImportTemp(importId);
   msg('已取消本次导入。');
 }
@@ -1467,7 +1485,7 @@ function cancelImport() {
 function closeImport() {
   const importId = importState?.import_id;
   resetImportState();
-  $('importModal').classList.add('hidden');
+  showView('workbench');
   removeImportTemp(importId);
 }
 
@@ -1681,17 +1699,12 @@ function renderSuggestions(data) {
     `<b>示例问题</b>：${escapeHtml(examples)}`;
 }
 
-$('importBtn').onclick = openImport;
 $('importClose').onclick = closeImport;
 $('cancelImportFooter').onclick = cancelImport;
 $('clearImportFile').onclick = clearSelectedFile;
 $('importFile').addEventListener('change', () => {
   clearImportResult();
   updateFileSelection();
-});
-$('importModal').onclick = (e) => { if (e.target === $('importModal')) closeImport(); };
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('importModal').classList.contains('hidden')) closeImport();
 });
 
 $('analyzeBtn').onclick = async () => {
@@ -2039,7 +2052,6 @@ function renderProfileDetail(p) {
   const reimport = document.createElement('button');
   reimport.textContent = '重新导入';
   reimport.onclick = () => {
-    $('profilesModal').classList.add('hidden');
     openImport();
     $('importProfile').value = p.name;
     msg(`重新导入会覆盖数据源「${p.name}」，请选择新文件。`);
@@ -2144,7 +2156,7 @@ async function activateProfile(name, btn) {
     if (data.status !== 'ok') throw new Error(data.error || '切换失败');
     await loadMeta();
     resetPanels();
-    $('profilesModal').classList.add('hidden');
+    showView('workbench');
     msg(`已切换到数据源「${name}」。`);
   } catch (e) {
     msg('切换失败：' + e.message, 'err');
@@ -2168,22 +2180,20 @@ async function deleteProfile(name, btn) {
   }
 }
 
-$('profilesBtn').onclick = () => {
-  $('profilesModal').classList.remove('hidden');
-  loadProfiles();
-};
-$('profilesClose').onclick = () => $('profilesModal').classList.add('hidden');
+$('profilesClose').onclick = () => showView('workbench');
 $('profilesRefresh').onclick = loadProfiles;
 $('profileBack').onclick = showProfilesList;
-$('profilesModal').onclick = (e) => {
-  if (e.target === $('profilesModal')) $('profilesModal').classList.add('hidden');
-};
+document.querySelectorAll('.nav-item').forEach(btn => {
+  btn.onclick = () => showView(btn.dataset.view);
+});
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('profilesModal').classList.contains('hidden')) {
-    $('profilesModal').classList.add('hidden');
+  if (e.key !== 'Escape') return;
+  if (!$('chartModal').classList.contains('hidden')) {
+    $('chartModal').classList.add('hidden');
+    return;
   }
-  if (e.key === 'Escape' && !$('historyModal').classList.contains('hidden')) closeHistory();
-  if (e.key === 'Escape' && !$('chartModal').classList.contains('hidden')) $('chartModal').classList.add('hidden');
+  if (currentView !== 'workbench') showView('workbench');
 });
 
 await loadMeta();
+showView((location.hash || '#workbench').replace('#', ''));

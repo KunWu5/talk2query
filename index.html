@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
   <title>语询 Talk2Query</title>
-  <link rel="stylesheet" href="./src/styles.css?v=20261211a" />
+  <link rel="stylesheet" href="./src/styles.css?v=20261224a" />
 </head>
 <body>
   <header>
@@ -13,35 +13,34 @@
       <h1>语询 Talk2Query</h1>
     </div>
     <div class="top-actions">
-      <a id="profilesBtn" class="top-link top-action" role="button" tabindex="0">数据源</a>
-      <a id="importBtn" class="top-link top-action" role="button" tabindex="0">导入数据</a>
-      <a id="historyBtn" class="top-link top-action" role="button" tabindex="0">查询历史</a>
-      <a class="top-link" href="/dashboard" target="_blank">日志分析</a>
       <span id="backendStatus" class="status">后端连接中…</span>
     </div>
   </header>
 
-  <div class="layout">
-    <div class="sidebar">
-      <div class="card">
-        <h2>链路状态</h2>
-        <ul class="steps" id="steps">
-          <li data-step="0"><span class="dot"></span><span>自然语言输入</span></li>
-          <li data-step="1"><span class="dot"></span><span>后端 RAG 检索</span></li>
-          <li data-step="2"><span class="dot"></span><span>拼接提示词</span></li>
-          <li data-step="3"><span class="dot"></span><span>LLM 生成 SQL</span></li>
-          <li data-step="4"><span class="dot"></span><span>SQL 校验</span></li>
-          <li data-step="5"><span class="dot"></span><span>DuckDB 执行</span></li>
-          <li data-step="6"><span class="dot"></span><span>结果 + 自然语言总结</span></li>
-        </ul>
-      </div>
-      <div class="card">
-        <h2>后端概况</h2>
-        <div class="pad meta" id="dataMeta">正在连接 FastAPI…</div>
-      </div>
-    </div>
+  <div class="app-shell">
+    <nav class="sidebar nav-sidebar" id="mainNav" aria-label="主导航">
+      <button class="nav-item active" data-view="workbench" type="button">工作台</button>
+      <button class="nav-item" data-view="profiles" type="button">数据源</button>
+      <button class="nav-item" data-view="import" type="button">导入数据</button>
+      <button class="nav-item" data-view="history" type="button">查询历史</button>
+      <button class="nav-item" data-view="logs" type="button">日志分析</button>
+    </nav>
 
-    <div class="card main-card">
+    <main class="content">
+      <section id="view-workbench" class="view">
+        <div class="card pipeline-card">
+          <ul class="steps horizontal" id="steps">
+            <li data-step="0"><span class="dot"></span><span>自然语言输入</span></li>
+            <li data-step="1"><span class="dot"></span><span>RAG 检索</span></li>
+            <li data-step="2"><span class="dot"></span><span>拼接提示词</span></li>
+            <li data-step="3"><span class="dot"></span><span>生成 SQL</span></li>
+            <li data-step="4"><span class="dot"></span><span>SQL 校验</span></li>
+            <li data-step="5"><span class="dot"></span><span>DuckDB 执行</span></li>
+            <li data-step="6"><span class="dot"></span><span>结果解读</span></li>
+          </ul>
+        </div>
+        <div class="workbench-grid">
+          <div class="card main-card">
       <h2>提问</h2>
       <div class="pad">
         <div class="askbar">
@@ -97,18 +96,19 @@
         <div class="summary-notes" id="summaryNotes"></div>
       </div>
       <div class="summary-note">业务发现由模型基于结果表推断，数字以左侧结果表为准；外部原因需补充数据验证。</div>
-    </div>
-  </div>
-
-  <div id="importModal" class="import-overlay hidden">
-    <div class="import-panel">
-      <div class="import-head">
-        <div>
-          <h3>导入数据</h3>
-          <p>上传 CSV / Excel / ZIP，自动识别字段和表关系；可选标准化清洗并预览前后样例。</p>
+          </div>
         </div>
-        <button id="importClose" class="icon-btn" aria-label="关闭">×</button>
-      </div>
+      </section>
+
+      <section id="view-import" class="view hidden">
+        <div class="import-panel view-panel">
+          <div class="import-head">
+            <div>
+              <h3>导入数据</h3>
+              <p>上传 CSV / Excel / ZIP，自动识别字段和表关系；可选标准化清洗并预览前后样例。</p>
+            </div>
+            <button id="importClose" class="view-back" type="button">返回工作台</button>
+          </div>
       <div class="import-body">
         <div class="import-row">
           <label class="import-label">数据文件</label>
@@ -167,20 +167,28 @@
         <button id="draftBtn">AI 建议</button>
         <button id="confirmBtn" class="primary">确认导入</button>
       </div>
-    </div>
-  </div>
-
-  <div id="profilesModal" class="import-overlay hidden">
-    <div class="import-panel profile-panel">
-      <div class="import-head">
-        <div>
-          <h3>数据源</h3>
-          <p>切换、查看或删除本地导入的 profile。</p>
         </div>
-        <button id="profilesClose" class="icon-btn" aria-label="关闭">×</button>
-      </div>
-      <div class="import-body">
-        <div id="profilesListView">
+      </section>
+
+      <section id="view-profiles" class="view hidden">
+        <div class="import-panel view-panel profile-panel">
+          <div class="import-head">
+            <div>
+              <h3>数据源</h3>
+              <p>切换、查看或删除本地导入的 profile。</p>
+            </div>
+            <button id="profilesClose" class="view-back" type="button">返回工作台</button>
+          </div>
+          <div class="import-body">
+            <div class="source-facts">
+              <div class="facts-title">当前数据源</div>
+              <div id="dataMeta" class="meta">正在连接 FastAPI…</div>
+              <details class="env-details">
+                <summary>运行环境</summary>
+                <div id="envMeta" class="meta"></div>
+              </details>
+            </div>
+            <div id="profilesListView">
           <div class="import-subhead">
             <span id="profilesCount">0 个数据源</span>
             <button id="profilesRefresh">刷新</button>
@@ -191,27 +199,33 @@
           <button id="profileBack" class="detail-back">← 返回数据源</button>
           <div id="profileDetailBody"></div>
         </div>
-      </div>
-    </div>
-  </div>
-
-  <div id="historyModal" class="import-overlay hidden">
-    <div class="import-panel history-panel">
-      <div class="import-head">
-        <div>
-          <h3>查询历史</h3>
-          <p>查看当前数据源最近问过的问题，点击可直接回填。</p>
+          </div>
         </div>
-        <button id="historyClose" class="icon-btn" aria-label="关闭">×</button>
-      </div>
+      </section>
+
+      <section id="view-history" class="view hidden">
+        <div class="import-panel view-panel history-panel">
+          <div class="import-head">
+            <div>
+              <h3>查询历史</h3>
+              <p>查看当前数据源最近问过的问题，点击可直接回填。</p>
+            </div>
+            <button id="historyClose" class="view-back" type="button">返回工作台</button>
+          </div>
       <div class="import-body">
         <div class="history-tabs">
           <button id="historyRecentTab" class="active">最近查询</button>
           <button id="historyFavTab">我的收藏</button>
         </div>
         <div id="historyList" class="history-list"></div>
-      </div>
-    </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-logs" class="view hidden">
+        <iframe id="logsFrame" class="logs-frame" title="查询日志与失败分析"></iframe>
+      </section>
+    </main>
   </div>
 
   <div id="chartModal" class="import-overlay hidden">
@@ -250,6 +264,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261211d"></script>
+  <script type="module" src="./src/main.js?v=20261224a"></script>
 </body>
 </html>

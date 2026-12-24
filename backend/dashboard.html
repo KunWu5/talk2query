@@ -28,6 +28,17 @@
     code{background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:13px;word-break:break-all}
     .empty{color:#9ca3af;padding:26px;text-align:center;background:#fff;border:1px solid #e5e7eb}
     @media (max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}main{padding:18px}}
+    /* 嵌入工作台主导航时使用：去掉本页页头，尺寸与主界面接近 */
+    html.embed body{zoom:1;background:transparent;min-height:auto;font-size:15px}
+    html.embed header{display:none}
+    html.embed main{max-width:none;padding:16px 20px 24px}
+    html.embed .cards{gap:12px;margin-bottom:14px}
+    html.embed .card{padding:14px}
+    html.embed .card .num{font-size:28px;margin-top:4px}
+    html.embed .card .label{font-size:13px}
+    html.embed h2{font-size:16px;margin:18px 0 9px}
+    html.embed th,html.embed td{padding:9px 12px}
+    html.embed table{font-size:14px}
   </style>
 </head>
 <body>
@@ -57,6 +68,7 @@
   </table>
 </main>
 <script>
+if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');
 function formatLogTime(v){
   let s=String(v||'').trim();
   if(!s) return '';
