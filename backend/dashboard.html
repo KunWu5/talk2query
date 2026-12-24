@@ -7,11 +7,11 @@
     body{font:17px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;margin:0;background:#f6f7fb;color:#111827;min-height:100vh;zoom:.8}
     header{background:#111827;color:#fff;padding:22px 32px;font-size:22px;font-weight:600}
     main{max-width:1600px;margin:0 auto;padding:30px}
-    .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-bottom:26px}
-    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,.05);text-align:center}
-    .card .num{font-size:40px;font-weight:700;margin-top:8px;font-variant-numeric:tabular-nums}
-    .card .label{color:#6b7280;font-size:15px}
-    h2{font-size:20px;margin:30px 0 13px}
+    .cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:14px}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px 14px;box-shadow:0 1px 3px rgba(0,0,0,.05);text-align:center}
+    .card .num{font-size:28px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .card .label{color:#6b7280;font-size:13px}
+    h2{font-size:18px;margin:22px 0 10px}
     table{border-collapse:collapse;width:100%;background:#fff;border:1px solid #e5e7eb;font-size:15px}
     table.error-table{table-layout:fixed}
     table.error-table th:first-child,table.error-table td:first-child{width:calc(100% - 130px);overflow-wrap:anywhere}
@@ -22,24 +22,22 @@
     table.recent th:nth-child(2){width:260px}
     table.recent th:nth-child(3){width:100px}
     table.recent th:nth-child(4){width:80px}
-    th,td{padding:14px 16px;border-bottom:1px solid #eef0f3;text-align:left;vertical-align:top}
+    th,td{padding:10px 12px;border-bottom:1px solid #eef0f3;text-align:left;vertical-align:top}
     th{background:#f9fafb;color:#374151;font-size:14px}
     .ok{color:#059669}.err{color:#dc2626}
     code{background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:13px;word-break:break-all}
     .empty{color:#9ca3af;padding:26px;text-align:center;background:#fff;border:1px solid #e5e7eb}
-    .metrics-note{margin:-12px 0 22px;font-size:12.5px;color:#6b7280;line-height:1.6}
-    .metrics-note code{font-size:11.5px}
-    @media (max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}main{padding:18px}}
+    @media (max-width:900px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}main{padding:18px}}
+    @media (max-width:560px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
     /* 嵌入工作台主导航时使用：去掉本页页头，尺寸与主界面接近 */
     html.embed body{zoom:1;background:transparent;min-height:auto;font-size:15px}
     html.embed header{display:none}
     html.embed main{max-width:none;padding:16px 20px 24px}
-    html.embed .cards{gap:12px;margin-bottom:14px}
-    html.embed .metrics-note{margin:-6px 0 14px;font-size:11.5px}
-    html.embed .card{padding:14px}
-    html.embed .card .num{font-size:28px;margin-top:4px}
-    html.embed .card .label{font-size:13px}
-    html.embed h2{font-size:16px;margin:18px 0 9px}
+    html.embed .cards{gap:10px;margin-bottom:12px}
+    html.embed .card{padding:11px 10px}
+    html.embed .card .num{font-size:22px;margin-top:3px}
+    html.embed .card .label{font-size:12px}
+    html.embed h2{font-size:16px;margin:16px 0 8px}
     html.embed th,html.embed td{padding:9px 12px}
     html.embed table{font-size:14px}
   </style>
@@ -52,22 +50,17 @@
     <div class="card"><div class="label">成功</div><div class="num ok" id="statSuccess">-</div></div>
     <div class="card"><div class="label">失败</div><div class="num err" id="statFailed">-</div></div>
     <div class="card"><div class="label">成功率</div><div class="num" id="statRate">-</div></div>
-  </div>
 
-  <div class="cards">
     <div class="card"><div class="label">缓存命中率</div><div class="num" id="statCache">-</div></div>
     <div class="card"><div class="label">平均时延</div><div class="num" id="statAvg">-</div></div>
     <div class="card"><div class="label">P95 时延</div><div class="num" id="statP95">-</div></div>
     <div class="card"><div class="label">平均首 Token</div><div class="num" id="statFirst">-</div></div>
-  </div>
 
-  <div class="cards">
     <div class="card"><div class="label">输入 Tokens</div><div class="num" id="statIn">-</div></div>
     <div class="card"><div class="label">输出 Tokens</div><div class="num" id="statOut">-</div></div>
     <div class="card"><div class="label">总 Tokens</div><div class="num" id="statTokens">-</div></div>
     <div class="card"><div class="label">调用成本</div><div class="num" id="statCost">-</div></div>
   </div>
-  <p class="metrics-note">Tokens 来自模型接口返回的 usage（输入 + 输出）；成本 = 输入/输出 Tokens × <code>LLM_PRICE_IN</code> / <code>LLM_PRICE_OUT</code>（元/百万 Token），未配置单价时显示 0；接口未返回 usage 时退回字符估算。</p>
 
   <h2>失败原因分布</h2>
   <table class="error-table"><thead><tr><th>错误</th><th>次数</th></tr></thead><tbody id="errorBody"></tbody></table>
