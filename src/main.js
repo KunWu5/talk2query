@@ -45,12 +45,12 @@ function setBackendStatus(text, ok) {
 /* ---------- 视图切换 ---------- */
 const VIEWS = ['workbench', 'profiles', 'import', 'history', 'logs', 'chain'];
 const VIEW_META = {
-  workbench: ['问数工作台', '自然语言提问 → 检索口径 → SQL 校验 → DuckDB 执行 → 结果解读'],
-  profiles: ['数据源', '查看、切换或删除本地导入的数据源，含当前数据源与运行环境'],
-  import: ['导入数据', '上传 CSV / Excel / ZIP，自动识别字段与表关系，可选标准化清洗'],
-  history: ['查询历史', '当前数据源最近问过的问题，可回填问题或重新执行'],
-  logs: ['日志分析', '成功率、P95 时延、缓存命中率与失败原因分布'],
-  chain: ['链路状态', '一次提问从自然语言输入到结果解读的 7 个步骤'],
+  workbench: '问数工作台',
+  profiles: '数据源',
+  import: '导入数据',
+  history: '查询历史',
+  logs: '日志分析',
+  chain: '链路状态',
 };
 let currentView = 'workbench';
 
@@ -64,9 +64,7 @@ function showView(name) {
   document.querySelectorAll('.nav-item').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.view === name);
   });
-  const meta = VIEW_META[name] || VIEW_META.workbench;
-  if ($('pageTitle')) $('pageTitle').textContent = meta[0];
-  if ($('pageSubtitle')) $('pageSubtitle').textContent = meta[1];
+  if ($('pageTitle')) $('pageTitle').textContent = VIEW_META[name] || VIEW_META.workbench;
   if (name === 'profiles') loadProfiles();
   if (name === 'history') setHistoryMode('recent');
   if (name === 'logs') $('logsFrame').src = '/dashboard?embed=1';
