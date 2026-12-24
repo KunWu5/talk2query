@@ -102,7 +102,7 @@ flowchart LR
 - **查询审计**：每次请求记录问题、SQL、状态、行数和耗时（审计日志使用独立 SQLite 文件）
 - **失败分析面板**：`/dashboard` 展示成功率、失败原因和最近查询
 - **评测**：规则适配器 60 题；Olist 严格防泄露新增 30 题（DeepSeek 29/30、Qwen-Plus 27/30）；检索 20 题；口径见「测试与评测」
-- **测试与 CI**：pytest（30 个测试）+ GitHub Actions
+- **测试与 CI**：pytest（33 个测试）+ GitHub Actions
 - **Docker**：`docker compose up --build` 一条命令启动
 
 ## 目录结构
