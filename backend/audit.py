@@ -156,8 +156,8 @@ def set_favorite(log_id: int, favorite: bool, profile: str) -> bool:
         con.close()
 
 
-def get_logs(limit: int = 50) -> dict:
-    """返回审计统计、失败原因分布与最近查询。"""
+def get_logs(limit: int = 50, offset: int = 0, status: str = "", q: str = "") -> dict:
+    """返回审计统计、失败原因分布与最近查询（支持状态筛选、关键词搜索与分页）。"""
     init_audit()
     con = sqlite3.connect(AUDIT_DB)
     con.row_factory = sqlite3.Row
@@ -171,11 +171,31 @@ def get_logs(limit: int = 50) -> dict:
                 "WHERE status='error' GROUP BY error ORDER BY count DESC LIMIT 10"
             ).fetchall()
         ]
+        where = []
+        params: list = []
+        st = (status or "").strip().lower()
+        if st in ("success", "error"):
+            where.append("status=?")
+            params.append(st)
+        kw = (q or "").strip()
+        if kw:
+            like = f"%{kw}%"
+            where.append(
+                "(question LIKE ? OR COALESCE(sql,'') LIKE ? OR COALESCE(error,'') LIKE ?)"
+            )
+            params.extend([like, like, like])
+        where_sql = ("WHERE " + " AND ".join(where)) if where else ""
+        lim = max(1, min(int(limit or 50), 100))
+        off = max(0, int(offset or 0))
+        filtered_total = con.execute(
+            f"SELECT COUNT(*) FROM query_logs {where_sql}", params
+        ).fetchone()[0]
         recent = [
             dict(r) for r in con.execute(
                 "SELECT ts, question, sql, status, rows, error, cache_hit, "
                 "duration_ms, first_token_ms, tokens, cost FROM query_logs "
-                "ORDER BY id DESC LIMIT ?", (limit,)
+                f"{where_sql} ORDER BY id DESC LIMIT ? OFFSET ?",
+                (*params, lim, off),
             ).fetchall()
         ]
         durations = [
@@ -210,6 +230,9 @@ def get_logs(limit: int = 50) -> dict:
             "success_rate": round(success / total, 4) if total else 0,
             "top_errors": errors,
             "recent": recent,
+            "filtered_total": int(filtered_total),
+            "limit": lim,
+            "offset": off,
             "metrics": {
                 "cache_hits": cache_hits,
                 "cache_hit_rate": round(cache_hits / total, 4) if total else 0,

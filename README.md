@@ -223,7 +223,7 @@ docker compose up --build
 | POST | `/api/ask` | 输入 `{"question": "..."}`，返回 RAG 片段、SQL、结果、总结 |
 | POST | `/api/ask/stream` | 同 `/api/ask`，SSE 流式返回阶段状态、SQL、摘要和最终结果 |
 | GET | `/api/selftest` | 不调用模型，执行一条后端自检 SQL |
-| GET | `/api/logs` | 查询统计、失败原因、最近记录 |
+| GET | `/api/logs` | 查询统计、失败原因、最近记录；支持 `status`、`q`、`limit`、`offset` 筛选与分页 |
 | GET | `/api/history` | 当前数据源最近查询；`favorites=1` 只看收藏 |
 | POST | `/api/history/{id}/favorite` | 收藏/取消收藏，body `{"favorite": true}` |
 | POST | `/api/export` | 服务端全量 CSV 导出，body `{"sql": "...", "filename": "..."}` |
@@ -474,6 +474,8 @@ Redis 不可用：自动降级为进程内 TTL 缓存
 输入 Tokens / 输出 Tokens / 总 Tokens
 调用成本
 ```
+
+最近查询支持「状态筛选（全部 / 失败 / 成功）+ 关键词搜索（问题 / SQL / 错误）+ 每页 20 条分页」，行内单行截断、点击展开完整问题与 SQL / 错误；失败原因分布默认 Top 5，可展开全部，点击某条错误即按该错误筛选失败记录。
 
 Tokens 来自模型接口返回的 `usage`（`prompt_tokens` / `completion_tokens`），一次提问的两次模型调用（生成 SQL + 结果解读）累加记录；缓存命中不调用模型，记为 0。
 

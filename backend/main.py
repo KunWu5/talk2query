@@ -142,8 +142,8 @@ def api_schema() -> Dict:
 
 
 @app.get("/api/logs")
-def api_logs(limit: int = 50) -> Dict:
-    return get_logs(limit)
+def api_logs(limit: int = 50, offset: int = 0, status: str = "", q: str = "") -> Dict:
+    return get_logs(limit, offset=offset, status=status, q=q)
 
 
 @app.get("/api/history")

@@ -14,19 +14,47 @@
     h2{font-size:18px;margin:22px 0 10px}
     table{border-collapse:collapse;width:100%;background:#fff;border:1px solid #e5e7eb;font-size:15px}
     table.error-table{table-layout:fixed}
-    table.error-table th:first-child,table.error-table td:first-child{width:calc(100% - 130px);overflow-wrap:anywhere}
+    table.error-table th:first-child,table.error-table td:first-child{width:calc(100% - 130px)}
     table.error-table th:last-child,table.error-table td:last-child{width:130px;text-align:center;white-space:nowrap}
-    table.error-table th,table.error-table td{vertical-align:middle}
     table.recent{table-layout:fixed}
-    table.recent th:nth-child(1){width:170px}
-    table.recent th:nth-child(2){width:260px}
-    table.recent th:nth-child(3){width:100px}
-    table.recent th:nth-child(4){width:80px}
-    th,td{padding:10px 12px;border-bottom:1px solid #eef0f3;text-align:left;vertical-align:top}
+    table.recent th:nth-child(1){width:150px}
+    table.recent th:nth-child(2){width:230px}
+    table.recent th:nth-child(3){width:72px}
+    table.recent th:nth-child(4){width:60px}
+    th,td{padding:10px 12px;border-bottom:1px solid #eef0f3;text-align:left;vertical-align:middle}
     th{background:#f9fafb;color:#374151;font-size:14px}
+    td.trunc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    table.recent td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    td.num-cell{text-align:right;padding-right:16px;font-variant-numeric:tabular-nums}
+    td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;color:#4b5563}
     .ok{color:#059669}.err{color:#dc2626}
     code{background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:13px;word-break:break-all}
-    .empty{color:#9ca3af;padding:26px;text-align:center;background:#fff;border:1px solid #e5e7eb}
+    .empty{color:#9ca3af;padding:20px;text-align:center}
+    tr.clickable{cursor:pointer}
+    tr.clickable:hover td{background:#f8fafc}
+    .row-detail td{padding:8px 14px 12px;background:#f8fafc;white-space:normal}
+    .detail-row{display:flex;gap:8px;align-items:flex-start;margin:5px 0;font-size:13px;line-height:1.6}
+    .detail-row b{flex:none;width:44px;color:#6b7280;font-weight:600}
+    .detail-val{min-width:0;flex:1;white-space:pre-wrap;word-break:break-word;color:#111827}
+    .detail-val.mono{margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.6;background:#0f172a;color:#e2e8f0;border-radius:6px;padding:8px 10px;max-height:220px;overflow:auto}
+    .detail-val.err-box{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+    .more-row{margin-top:6px;text-align:right}
+    .link-btn{border:0;background:transparent;color:#2563eb;font-size:12.5px;padding:4px 6px;cursor:pointer}
+    .link-btn:hover{text-decoration:underline}
+    .filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+    .filter-tabs{display:flex;gap:2px;background:#eef2f7;border-radius:8px;padding:3px}
+    .filter-tabs button{border:0;background:transparent;padding:5px 12px;font-size:13px;color:#6b7280;border-radius:6px;cursor:pointer;line-height:1.4}
+    .filter-tabs button.active{background:#111827;color:#fff;font-weight:600}
+    #searchInput{flex:1;min-width:200px;max-width:340px;border:1px solid #d1d5db;border-radius:8px;padding:7px 10px;font-size:13px;outline:none;background:#fff}
+    #searchInput:focus{border-color:#93c5fd;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+    #searchBtn{padding:7px 14px;font-size:13px;border:1px solid #2563eb;background:#2563eb;color:#fff;border-radius:8px;cursor:pointer}
+    #searchBtn:hover{background:#1d4ed8}
+    .filter-count{margin-left:auto;font-size:12.5px;color:#6b7280;white-space:nowrap}
+    .pager{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:10px;font-size:13px;color:#4b5563}
+    .pager button{padding:5px 12px;font-size:12.5px;border:1px solid #d1d5db;background:#fff;border-radius:7px;cursor:pointer;color:#374151}
+    .pager button:hover:not(:disabled){border-color:#93c5fd;background:#f8faff}
+    .pager button:disabled{opacity:.45;cursor:not-allowed}
+    .hidden{display:none!important}
     @media (max-width:900px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}main{padding:18px}}
     @media (max-width:560px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
     /* 嵌入工作台主导航时使用：去掉本页页头，尺寸与主界面接近 */
@@ -64,15 +92,41 @@
 
   <h2>失败原因分布</h2>
   <table class="error-table"><thead><tr><th>错误</th><th>次数</th></tr></thead><tbody id="errorBody"></tbody></table>
+  <div class="more-row hidden" id="errorMoreRow"><button type="button" class="link-btn" id="errorMoreBtn"></button></div>
 
   <h2>最近查询</h2>
+  <div class="filters">
+    <div class="filter-tabs" id="statusTabs">
+      <button type="button" data-status="" class="active">全部</button>
+      <button type="button" data-status="error">失败</button>
+      <button type="button" data-status="success">成功</button>
+    </div>
+    <input id="searchInput" placeholder="搜索问题 / SQL / 错误关键词，回车确认" />
+    <button type="button" id="searchBtn">搜索</button>
+    <button type="button" id="clearBtn" class="link-btn hidden">清除筛选</button>
+    <span id="resultCount" class="filter-count"></span>
+  </div>
   <table class="recent">
     <thead><tr><th>时间</th><th>问题</th><th>状态</th><th>行数</th><th>SQL / 错误</th></tr></thead>
     <tbody id="recentBody"></tbody>
   </table>
+  <div class="pager" id="pager">
+    <span id="pageInfo"></span>
+    <button type="button" id="prevPage">上一页</button>
+    <button type="button" id="nextPage">下一页</button>
+  </div>
 </main>
 <script>
 if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');
+
+const PAGE_SIZE = 20;
+let page = 1;
+let statusFilter = '';
+let keyword = '';
+let loading = false;
+let lastErrors = [];
+let showAllErrors = false;
+
 function formatLogTime(v){
   let s=String(v||'').trim();
   if(!s) return '';
@@ -83,9 +137,18 @@ function formatLogTime(v){
   const p=n=>String(n).padStart(2,'0');
   return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
-function cell(v){const td=document.createElement('td');td.textContent=v??'';return td;}
-async function load(){
-  const data = await (await fetch('/api/logs?limit=50')).json();
+function escapeHtml(v){
+  return String(v??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function cell(v, cls){
+  const td=document.createElement('td');
+  td.textContent = v ?? '';
+  if (cls) td.className = cls;
+  return td;
+}
+function statusText(s){ return s === 'success' ? '成功' : (s === 'error' ? '失败' : s); }
+
+function renderStats(data){
   document.getElementById('statTotal').textContent=data.total;
   document.getElementById('statSuccess').textContent=data.success;
   document.getElementById('statFailed').textContent=data.failed;
@@ -99,24 +162,182 @@ async function load(){
   document.getElementById('statOut').textContent=Number(m.completion_tokens || 0).toLocaleString();
   document.getElementById('statTokens').textContent=Number(m.tokens || 0).toLocaleString();
   document.getElementById('statCost').textContent='¥'+Number(m.cost || 0).toFixed(4);
+}
 
-  const eb=document.getElementById('errorBody'); eb.innerHTML='';
-  if(!data.top_errors.length){eb.innerHTML='<tr><td colspan="2" class="empty">暂无失败记录</td></tr>';}
-  data.top_errors.forEach(e=>{const tr=document.createElement('tr');tr.appendChild(cell(e.error));tr.appendChild(cell(e.count));eb.appendChild(tr);});
+function renderErrors(){
+  const eb = document.getElementById('errorBody');
+  const moreRow = document.getElementById('errorMoreRow');
+  const moreBtn = document.getElementById('errorMoreBtn');
+  eb.innerHTML = '';
+  if (!lastErrors.length) {
+    eb.innerHTML = '<tr><td colspan="2" class="empty">暂无失败记录</td></tr>';
+    moreRow.classList.add('hidden');
+    return;
+  }
+  const list = showAllErrors ? lastErrors : lastErrors.slice(0, 5);
+  list.forEach(e => {
+    const tr = document.createElement('tr');
+    tr.className = 'clickable';
+    tr.title = '点击筛选该错误';
+    const c1 = cell(e.error, 'trunc');
+    c1.title = e.error;
+    tr.appendChild(c1);
+    tr.appendChild(cell(e.count));
+    tr.onclick = () => applyErrorFilter(e.error);
+    eb.appendChild(tr);
+  });
+  if (lastErrors.length > 5) {
+    moreRow.classList.remove('hidden');
+    moreBtn.textContent = showAllErrors ? '收起' : `展开全部 ${lastErrors.length} 条`;
+  } else {
+    moreRow.classList.add('hidden');
+  }
+}
 
-  const rb=document.getElementById('recentBody'); rb.innerHTML='';
-  data.recent.forEach(r=>{
-    const tr=document.createElement('tr');
+function detailHtml(r){
+  const parts = [];
+  parts.push(`<div class="detail-row"><b>问题</b><div class="detail-val">${escapeHtml(r.question)}</div></div>`);
+  const meta = [`状态：${statusText(r.status)}`, `行数：${r.rows ?? 0}`];
+  if (r.duration_ms) meta.push(`耗时：${r.duration_ms} ms`);
+  if (r.cache_hit) meta.push('缓存命中');
+  parts.push(`<div class="detail-row"><b>概况</b><div class="detail-val">${escapeHtml(meta.join(' · '))}</div></div>`);
+  if (r.sql) parts.push(`<div class="detail-row"><b>SQL</b><pre class="detail-val mono">${escapeHtml(r.sql)}</pre></div>`);
+  if (r.error) parts.push(`<div class="detail-row"><b>错误</b><pre class="detail-val mono err-box">${escapeHtml(r.error)}</pre></div>`);
+  return parts.join('');
+}
+
+function renderRecent(data){
+  const rb = document.getElementById('recentBody');
+  rb.innerHTML = '';
+  const rows = data.recent || [];
+  if (!rows.length) {
+    rb.innerHTML = '<tr><td colspan="5" class="empty">没有符合条件的记录</td></tr>';
+    return;
+  }
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.className = 'clickable';
+    tr.title = '点击展开完整问题 / SQL / 错误';
     tr.appendChild(cell(formatLogTime(r.ts)));
     tr.appendChild(cell(r.question));
-    const st=cell(r.status); st.className=r.status==='success'?'ok':'err'; tr.appendChild(st);
-    tr.appendChild(cell(r.rows));
-    const detail=cell(r.status==='success'?r.sql:r.error); tr.appendChild(detail);
+    const st = cell(statusText(r.status));
+    st.className = r.status === 'success' ? 'ok' : 'err';
+    tr.appendChild(st);
+    tr.appendChild(cell(r.rows, 'num-cell'));
+    tr.appendChild(cell(r.status === 'success' ? (r.sql || '') : (r.error || ''), 'mono'));
+    const dtr = document.createElement('tr');
+    dtr.className = 'row-detail hidden';
+    const dtd = document.createElement('td');
+    dtd.colSpan = 5;
+    dtd.innerHTML = detailHtml(r);
+    dtr.appendChild(dtd);
+    tr.onclick = () => dtr.classList.toggle('hidden');
     rb.appendChild(tr);
+    rb.appendChild(dtr);
   });
 }
-load().catch(e=>{document.body.insertAdjacentHTML('beforeend','<p style="color:red;padding:20px">加载失败：'+e.message+'</p>');});
-setInterval(load, 10000);
+
+function renderPager(data){
+  const total = Number(data.filtered_total ?? 0);
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (page > pages) page = pages;
+  document.getElementById('pageInfo').textContent = `第 ${page} / ${pages} 页 · 共 ${total} 条`;
+  document.getElementById('resultCount').textContent = `匹配 ${total} 条`;
+  document.getElementById('prevPage').disabled = page <= 1;
+  document.getElementById('nextPage').disabled = page >= pages;
+}
+
+function syncFilterUi(){
+  document.querySelectorAll('#statusTabs button').forEach(b => {
+    b.classList.toggle('active', (b.dataset.status || '') === statusFilter);
+  });
+  document.getElementById('clearBtn').classList.toggle('hidden', !statusFilter && !keyword);
+}
+
+async function load(){
+  if (loading) return;
+  loading = true;
+  try {
+    const qs = new URLSearchParams({
+      limit: String(PAGE_SIZE),
+      offset: String((page - 1) * PAGE_SIZE),
+    });
+    if (statusFilter) qs.set('status', statusFilter);
+    if (keyword) qs.set('q', keyword);
+    const resp = await fetch('/api/logs?' + qs.toString());
+    const data = await resp.json();
+    renderStats(data);
+    lastErrors = data.top_errors || [];
+    renderErrors();
+    renderRecent(data);
+    renderPager(data);
+    syncFilterUi();
+  } finally {
+    loading = false;
+  }
+}
+
+function applyErrorFilter(errorText){
+  statusFilter = 'error';
+  keyword = errorText;
+  page = 1;
+  document.getElementById('searchInput').value = errorText;
+  syncFilterUi();
+  load().catch(showError);
+}
+
+function runSearch(){
+  keyword = document.getElementById('searchInput').value.trim();
+  page = 1;
+  syncFilterUi();
+  load().catch(showError);
+}
+
+function showError(e){
+  document.getElementById('recentBody').innerHTML =
+    `<tr><td colspan="5" class="empty">加载失败：${escapeHtml(e.message)}</td></tr>`;
+}
+
+document.getElementById('statusTabs').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('button[data-status]');
+  if (!btn) return;
+  statusFilter = btn.dataset.status || '';
+  page = 1;
+  syncFilterUi();
+  load().catch(showError);
+});
+document.getElementById('searchBtn').onclick = runSearch;
+document.getElementById('clearBtn').onclick = () => {
+  keyword = '';
+  statusFilter = '';
+  page = 1;
+  document.getElementById('searchInput').value = '';
+  syncFilterUi();
+  load().catch(showError);
+};
+document.getElementById('searchInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') runSearch();
+});
+document.getElementById('prevPage').onclick = () => {
+  if (page <= 1) return;
+  page -= 1;
+  load().catch(showError);
+};
+document.getElementById('nextPage').onclick = () => {
+  page += 1;
+  load().catch(showError);
+};
+document.getElementById('errorMoreBtn').onclick = () => {
+  showAllErrors = !showAllErrors;
+  renderErrors();
+};
+
+syncFilterUi();
+load().catch(showError);
+setInterval(() => {
+  // 展开详情时暂停自动刷新，避免打断查看
+  if (!document.hidden && !document.querySelector('.row-detail:not(.hidden)')) load().catch(() => {});
+}, 10000);
 </script>
 </body>
 </html>
