@@ -18,7 +18,9 @@ select{border:1px solid var(--line);border-radius:8px;padding:10px 12px;backgrou
 .nav-item:hover{background:rgba(255,255,255,.08);color:#fff;border:0}
 .nav-item.active{background:rgba(255,255,255,.16);color:#fff;font-weight:600;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 .nav-item.active svg{opacity:1}
-.sidebar-foot{margin-top:auto;padding:0 8px;font-size:11px;color:rgba(255,255,255,.38);letter-spacing:.3px}
+.sidebar-art{margin:auto 2px 12px;display:flex;justify-content:center;pointer-events:none;user-select:none}
+.sidebar-art svg{width:100%;max-width:172px;height:auto;display:block}
+.sidebar-foot{margin-top:0;padding:0 8px;font-size:11px;color:rgba(255,255,255,.38);letter-spacing:.3px}
 .main{display:flex;flex-direction:column;min-width:0;height:100vh;min-height:0;overflow:hidden}
 .pagebar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 26px 0}
 .page-title h2{margin:0;font-size:21px;font-weight:700;color:#111827;line-height:1.3}
@@ -273,6 +275,8 @@ td.empty{color:#9ca3af;font-style:italic}
 @media (max-height:1080px){
   body{height:100vh;overflow:hidden}
   .sidebar{padding:12px 10px 10px;gap:12px}
+  .sidebar-art{margin-bottom:8px}
+  .sidebar-art svg{max-width:132px}
   .brand-logo{width:32px;height:32px}
   .brand-logo svg{width:18px;height:18px}
   .brand-text h1{font-size:15px}
