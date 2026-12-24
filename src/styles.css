@@ -284,6 +284,11 @@ td.empty{color:#9ca3af;font-style:italic}
 .env-details[open] summary{margin-bottom:6px}
 .logs-frame{width:100%;flex:1;min-height:calc(100vh - 150px);border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:var(--shadow)}
 
+/* 很矮的窗口：隐藏侧栏装饰图，版本号仍贴底 */
+@media (max-height:700px){
+  .sidebar-art{display:none}
+  .sidebar-foot{margin-top:auto}
+}
 @media (max-width:1300px){
   :root{--nav-w:200px}
   .workbench-grid{grid-template-columns:minmax(0,1fr) 360px;gap:14px}
