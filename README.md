@@ -3,6 +3,8 @@
 > LLM 驱动的自然语言查询工作台  
 > Talk in natural language. Query with LLM.
 
+当前版本：**v1.2.0**
+
 ![CI](https://github.com/KunWu5/talk2query/actions/workflows/ci.yml/badge.svg)
 
 一个完整的 **前端 → FastAPI → DuckDB** 自然语言问数项目。用户输入问题后，后端依次完成：
@@ -617,6 +619,12 @@ python eval/olist_eval.py
 - **Docker**：`docker compose up --build`
 - **直接部署**：`uvicorn backend.main:app --host 0.0.0.0 --port 8000`
 - **前后端分离**：前端可静态托管，在 `index.html` 中设置 `window.__API_BASE__` 指向后端地址
+
+## 更新记录
+
+- **v1.2.0**：新增结果自检，按规则标注标量多行、时间过滤缺失、聚合/维度缺失、TopN 缺 LIMIT、缺排序、空结果等疑似口径问题；结果页、查询历史与日志看板同步展示，看板新增“疑似口径”卡片与筛选；修复全量质量检查时间显示的时区偏差。
+- **v1.1.1**：查询历史与日志分析支持筛选、搜索、分页与页码跳转；侧栏与页面标题统一。
+- **v1.0.0**：首版，RAG 检索、SQL 守卫、SSE 流式、Redis 缓存、Olist 评测与监控看板。
 
 ## License
 

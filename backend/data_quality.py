@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -122,7 +122,7 @@ def run_quality(db_path: Path, tables: List[Dict], relationships: List[str]) -> 
             if c["null_rate"] > 0.5
         )
         return {
-            "generated_at": datetime.now().isoformat(timespec="seconds"),
+            "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "elapsed_ms": int((time.monotonic() - t0) * 1000),
             "tables": table_reports,
             "relationships": rel_reports,
