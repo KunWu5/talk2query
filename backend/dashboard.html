@@ -7,7 +7,7 @@
     body{font:17px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;margin:0;background:#f6f7fb;color:#111827;min-height:100vh;zoom:.8}
     header{background:#111827;color:#fff;padding:22px 32px;font-size:22px;font-weight:600}
     main{max-width:1600px;margin:0 auto;padding:30px}
-    .cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:14px}
+    .cards{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin-bottom:14px}
     .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px 14px;box-shadow:0 1px 3px rgba(0,0,0,.05);text-align:center}
     .card .num{font-size:28px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
     .card .label{color:#6b7280;font-size:13px}
@@ -28,7 +28,7 @@
     table.recent th:nth-child(4),table.recent td:nth-child(4){text-align:center}
     td.num-cell{font-variant-numeric:tabular-nums}
     td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;color:#4b5563}
-    .ok{color:#059669}.err{color:#dc2626}
+    .ok{color:#059669}.err{color:#dc2626}.warn{color:#d97706}
     code{background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:13px;word-break:break-all}
     .empty{color:#9ca3af;padding:20px;text-align:center}
     tr.clickable{cursor:pointer}
@@ -82,6 +82,7 @@
     <div class="card"><div class="label">总请求</div><div class="num" id="statTotal">-</div></div>
     <div class="card"><div class="label">成功</div><div class="num ok" id="statSuccess">-</div></div>
     <div class="card"><div class="label">失败</div><div class="num err" id="statFailed">-</div></div>
+    <div class="card"><div class="label">疑似口径</div><div class="num warn" id="statSuspect">-</div></div>
     <div class="card"><div class="label">成功率</div><div class="num" id="statRate">-</div></div>
 
     <div class="card"><div class="label">缓存命中率</div><div class="num" id="statCache">-</div></div>
@@ -105,6 +106,7 @@
       <button type="button" data-status="" class="active">全部</button>
       <button type="button" data-status="error">失败</button>
       <button type="button" data-status="success">成功</button>
+      <button type="button" data-status="suspect">疑似</button>
     </div>
     <input id="searchInput" placeholder="搜索问题 / SQL / 错误关键词，回车确认" />
     <button type="button" id="searchBtn">搜索</button>
@@ -157,11 +159,16 @@ function cell(v, cls){
   return td;
 }
 function statusText(s){ return s === 'success' ? '成功' : (s === 'error' ? '失败' : s); }
+function checkReasons(raw){
+  if (!raw) return [];
+  try { const v = JSON.parse(raw); return Array.isArray(v) ? v : []; } catch { return []; }
+}
 
 function renderStats(data){
   document.getElementById('statTotal').textContent=data.total;
   document.getElementById('statSuccess').textContent=data.success;
   document.getElementById('statFailed').textContent=data.failed;
+  document.getElementById('statSuspect').textContent=data.suspect ?? 0;
   document.getElementById('statRate').textContent=(data.success_rate*100).toFixed(1)+'%';
   const m = data.metrics || {};
   document.getElementById('statCache').textContent=((m.cache_hit_rate || 0)*100).toFixed(1)+'%';
@@ -210,7 +217,13 @@ function detailHtml(r){
   const meta = [`状态：${statusText(r.status)}`, `行数：${r.rows ?? 0}`];
   if (r.duration_ms) meta.push(`耗时：${r.duration_ms} ms`);
   if (r.cache_hit) meta.push('缓存命中');
+  if (r.check_status === 'suspect') meta.push('结果自检：疑似口径');
   parts.push(`<div class="detail-row"><b>概况</b><div class="detail-val">${escapeHtml(meta.join(' · '))}</div></div>`);
+  const reasons = checkReasons(r.check_reasons);
+  if (reasons.length) {
+    const text = reasons.map(x => x.message || x.rule || '').join('；');
+    parts.push(`<div class="detail-row"><b>自检</b><div class="detail-val">${escapeHtml(text)}</div></div>`);
+  }
   if (r.sql) parts.push(`<div class="detail-row"><b>SQL</b><pre class="detail-val mono">${escapeHtml(r.sql)}</pre></div>`);
   if (r.error) parts.push(`<div class="detail-row"><b>错误</b><pre class="detail-val mono err-box">${escapeHtml(r.error)}</pre></div>`);
   return parts.join('');
@@ -230,8 +243,11 @@ function renderRecent(data){
     tr.title = '点击展开完整问题 / SQL / 错误';
     tr.appendChild(cell(formatLogTime(r.ts)));
     tr.appendChild(cell(r.question));
-    const st = cell(statusText(r.status));
-    st.className = r.status === 'success' ? 'ok' : 'err';
+    const reasons = checkReasons(r.check_reasons);
+    const suspect = r.status === 'success' && r.check_status === 'suspect' && reasons.length > 0;
+    const st = cell(suspect ? '疑似' : statusText(r.status));
+    st.className = r.status === 'success' ? (suspect ? 'warn' : 'ok') : 'err';
+    if (suspect) st.title = reasons.map(x => x.message || x.rule || '').join('；');
     tr.appendChild(st);
     tr.appendChild(cell(r.rows, 'num-cell'));
     tr.appendChild(cell(r.status === 'success' ? (r.sql || '') : (r.error || ''), 'mono'));

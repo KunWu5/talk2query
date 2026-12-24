@@ -40,3 +40,16 @@ def test_history_favorites_only(monkeypatch, tmp_path):
     assert audit.set_favorite(ids[0], True, "olist")
     fav = audit.history_page("olist", favorites_only=True)
     assert fav["total"] == 1 and fav["items"][0]["question"] == "退货率口径"
+
+
+def test_history_suspect_filter(monkeypatch, tmp_path):
+    monkeypatch.setattr(audit, "AUDIT_DB", tmp_path / "audit.db")
+    audit.init_audit()
+    i = audit.start_query("平均客单价是多少？", None, profile="olist")
+    audit.finish_query(
+        i, "平均客单价是多少？", "SELECT state, AVG(x) FROM t GROUP BY 1", "success",
+        rows=27, profile="olist", duration_ms=10,
+        check_status="suspect", check_reasons='[{"rule":"scalar_multi_row","message":"m"}]')
+    page = audit.history_page("olist", status="suspect")
+    assert page["total"] == 1
+    assert page["items"][0]["check_status"] == "suspect"

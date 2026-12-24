@@ -97,6 +97,7 @@
               <button id="downloadCsv" disabled>下载 CSV</button>
             </span>
           </div>
+          <div id="resultCheck" class="result-check hidden"></div>
           <div class="tablewrap"><table id="resultTable"><thead></thead><tbody></tbody></table></div>
         </div>
       </div>
@@ -232,6 +233,7 @@
             <button type="button" data-status="" class="active">全部</button>
             <button type="button" data-status="success">成功</button>
             <button type="button" data-status="error">失败</button>
+            <button type="button" data-status="suspect">疑似</button>
           </div>
           <div class="history-search">
             <input id="historySearchInput" placeholder="搜索问题或 SQL 关键词，回车确认" />

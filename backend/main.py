@@ -27,6 +27,7 @@ from .cleaning import normalize_options, preview_csv
 from .query_context import build_source_info
 from .strict_sql_guard import check_strict_sql
 from .query_guard import check_question
+from .result_check import check_result
 from .vector_retrieval import status as retrieval_status
 from .data_quality import run_quality
 from .export import content_disposition, csv_stream, prepare_export
@@ -554,6 +555,16 @@ def _usage_stats(*fallback_texts: str) -> Dict[str, object]:
     }
 
 
+def _check_fields(check: Optional[Dict]) -> Dict[str, str]:
+    """把结果自检结果转成审计字段。"""
+    check = check or {}
+    reasons = check.get("reasons") or []
+    return {
+        "check_status": str(check.get("status") or ""),
+        "check_reasons": json.dumps(reasons, ensure_ascii=False) if reasons else "",
+    }
+
+
 def _sse(event: str, payload: Dict) -> str:
     return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False, default=str)}\n\n"
 
@@ -583,11 +594,13 @@ def ask(req: AskRequest) -> Dict:
 
     cached = None if req.skip_cache else cache.get(key)
     if cached:
+        cached_check = cached.get("check") or check_result(
+            question, cached.get("sql") or "", len(cached.get("rows") or []))
         finish_query(log_id, question, cached.get("sql"), "success",
                      rows=len(cached.get("rows") or []), profile=profile,
                      duration_ms=int((time.monotonic() - t0) * 1000),
-                     cache_hit=1)
-        return {**cached, "cached": True}
+                     cache_hit=1, **_check_fields(cached_check))
+        return {**cached, "check": cached_check, "cached": True}
 
     docs = [] if req.strict_schema else retrieve(question)
     sql = None
@@ -600,6 +613,7 @@ def ask(req: AskRequest) -> Dict:
         if req.strict_schema:
             check_strict_sql(sql)
         rows: List[Dict] = execute(sql)
+        check = check_result(question, sql, len(rows))
         summary = adapter.generate_summary(question, sql, rows)
         usage = _usage_stats(question, " ".join(d.get("text", "") for d in docs), sql, summary)
         payload = {
@@ -611,6 +625,7 @@ def ask(req: AskRequest) -> Dict:
             "rows": rows,
             "summary": summary,
             "source_info": build_source_info(sql, docs),
+            "check": check,
             "usage": usage,
         }
         if not req.skip_cache:
@@ -619,7 +634,8 @@ def ask(req: AskRequest) -> Dict:
                      profile=profile, duration_ms=int((time.monotonic() - t0) * 1000),
                      tokens=usage["tokens"], cost=usage["cost"],
                      prompt_tokens=usage["prompt_tokens"],
-                     completion_tokens=usage["completion_tokens"])
+                     completion_tokens=usage["completion_tokens"],
+                     **_check_fields(check))
         return payload
     except Exception as exc:
         finish_query(log_id, question, sql or raw_sql, "error", error=str(exc),
@@ -656,12 +672,14 @@ async def ask_stream(req: AskRequest):
         log_id = start_query(question, None, profile=profile)
         cached = None if req.skip_cache else cache.get(key)
         if cached:
+            cached_check = cached.get("check") or check_result(
+                question, cached.get("sql") or "", len(cached.get("rows") or []))
             finish_query(log_id, question, cached.get("sql"), "success",
                          rows=len(cached.get("rows") or []), profile=profile,
                          duration_ms=int((time.monotonic() - t0) * 1000),
-                         cache_hit=1)
+                         cache_hit=1, **_check_fields(cached_check))
             yield _sse("status", {"step": 1, "label": "命中缓存"})
-            yield _sse("result", {**cached, "cached": True})
+            yield _sse("result", {**cached, "check": cached_check, "cached": True})
             yield _sse("done", {"cached": True})
             return
 
@@ -687,6 +705,7 @@ async def ask_stream(req: AskRequest):
 
             yield _sse("status", {"step": 5, "label": "DuckDB 执行"})
             rows: List[Dict] = execute(sql)
+            check = check_result(question, sql, len(rows))
 
             yield _sse("status", {"step": 6, "label": "生成结果解读"})
             summary = adapter.generate_summary(question, sql, rows)
@@ -709,6 +728,7 @@ async def ask_stream(req: AskRequest):
                 "rows": rows,
                 "summary": summary,
                 "source_info": build_source_info(sql, docs),
+                "check": check,
                 "usage": usage,
                 "cached": False,
             }
@@ -718,7 +738,8 @@ async def ask_stream(req: AskRequest):
                          profile=profile, duration_ms=int((time.monotonic() - t0) * 1000),
                          first_token_ms=first_token_ms, tokens=usage["tokens"], cost=usage["cost"],
                          prompt_tokens=usage["prompt_tokens"],
-                         completion_tokens=usage["completion_tokens"])
+                         completion_tokens=usage["completion_tokens"],
+                         **_check_fields(check))
             yield _sse("result", payload)
             yield _sse("done", {"cached": False, "first_token_ms": first_token_ms})
         except Exception as exc:

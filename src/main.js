@@ -328,6 +328,29 @@ function renderSourceInfo(info) {
   box.classList.remove('hidden');
 }
 
+function renderCheck(check) {
+  const box = $('resultCheck');
+  if (!box) return;
+  const reasons = (check && check.reasons) || [];
+  if (!check || check.status !== 'suspect' || !reasons.length) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = '';
+  const title = document.createElement('b');
+  title.textContent = '结果自检：需人工确认';
+  box.appendChild(title);
+  const ul = document.createElement('ul');
+  reasons.forEach(r => {
+    const li = document.createElement('li');
+    li.textContent = r.message || r.rule || '';
+    ul.appendChild(li);
+  });
+  box.appendChild(ul);
+  box.classList.remove('hidden');
+}
+
 function fillResult(data) {
   lastRows = data.rows || [];
   lastQuestion = data.question || $('question').value.trim() || 'query_result';
@@ -342,6 +365,7 @@ function fillResult(data) {
   $('downloadCsv').disabled = !lastRows.length;
   renderSummary(data.summary || '', lastRows);
   renderSourceInfo(data.source_info);
+  renderCheck(data.check);
 }
 
 function resultFields() {
@@ -994,6 +1018,10 @@ function resetPanels() {
     $('sourceInfo').classList.add('hidden');
     $('sourceInfoBody').innerHTML = '';
   }
+  if ($('resultCheck')) {
+    $('resultCheck').classList.add('hidden');
+    $('resultCheck').innerHTML = '';
+  }
   $('summaryNotes').textContent = '';
   $('resultTable').querySelector('thead').innerHTML = '';
   $('resultTable').querySelector('tbody').innerHTML = '';
@@ -1196,6 +1224,16 @@ function historyTime(ts) {
   return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
+function checkReasons(raw) {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function renderHistory(items) {
   const box = $('historyList');
   box.innerHTML = '';
@@ -1223,6 +1261,14 @@ function renderHistory(items) {
     const status = item.status === 'success' ? '成功' : item.status === 'error' ? '失败' : item.status;
     const dur = item.duration_ms ? `${(item.duration_ms / 1000).toFixed(1)}s` : '—';
     meta.textContent = `${historyTime(item.ts)} · ${status} · ${item.rows || 0} 行 · ${dur} · 点击查看详情`;
+    const reasons = checkReasons(item.check_reasons);
+    if (item.check_status === 'suspect' && reasons.length) {
+      const badge = document.createElement('span');
+      badge.className = 'badge-suspect';
+      badge.textContent = '疑似口径';
+      badge.title = reasons.map(r => r.message || r.rule || '').join('；');
+      meta.appendChild(badge);
+    }
     main.append(q, meta);
 
     const star = document.createElement('button');
@@ -1260,6 +1306,12 @@ function renderHistory(items) {
       err.className = 'history-error';
       err.textContent = `错误：${item.error}`;
       detail.appendChild(err);
+    }
+    if (reasons.length) {
+      const warn = document.createElement('div');
+      warn.className = 'history-check';
+      warn.textContent = '结果自检：' + reasons.map(r => r.message || r.rule || '').join('；');
+      detail.appendChild(warn);
     }
 
     const actions = document.createElement('div');

@@ -43,3 +43,19 @@ def test_pagination(monkeypatch, tmp_path):
     p2 = audit.get_logs(limit=1, offset=1)
     assert p1["filtered_total"] == 3 and len(p1["recent"]) == 1
     assert p1["recent"][0]["question"] != p2["recent"][0]["question"]
+
+
+def test_suspect_filter_and_count(monkeypatch, tmp_path):
+    monkeypatch.setattr(audit, "AUDIT_DB", tmp_path / "audit.db")
+    audit.init_audit()
+    i = audit.start_query("平均客单价是多少？", None, profile="olist")
+    audit.finish_query(
+        i, "平均客单价是多少？", "SELECT state, AVG(x) FROM t GROUP BY 1", "success",
+        rows=27, profile="olist", duration_ms=10,
+        check_status="suspect", check_reasons='[{"rule":"scalar_multi_row","message":"m"}]')
+    data = audit.get_logs(limit=10)
+    assert data["suspect"] == 1 and data["total"] == 1
+    sus = audit.get_logs(limit=10, status="suspect")
+    assert sus["filtered_total"] == 1
+    assert sus["recent"][0]["check_status"] == "suspect"
+    assert sus["recent"][0]["check_reasons"].startswith("[")
