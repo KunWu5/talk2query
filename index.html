@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
   <title>语询 Talk2Query</title>
-  <link rel="stylesheet" href="./src/styles.css?v=20261224k" />
+  <link rel="stylesheet" href="./src/styles.css?v=20261224l" />
 </head>
 <body>
   <div class="app-shell">
@@ -121,13 +121,26 @@
       <section id="view-import" class="view hidden">
         <div class="import-panel view-panel">
       <div class="import-body">
-        <div class="import-row">
-          <label class="import-label">数据文件</label>
+        <div class="upload-zone" id="uploadZone">
           <input id="importFile" type="file" class="file-input" accept=".csv,.tsv,.xlsx,.zip" />
-          <label class="file-pick" for="importFile">选择文件</label>
-          <span id="importFileName" class="file-name">未选择文件</span>
-          <button id="clearImportFile" class="file-clear hidden" type="button" title="移除文件">×</button>
-          <input id="importProfile" class="import-input" placeholder="数据源名称，例如：订单数据" />
+          <span class="upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5"/><path d="m7.5 9.5 4.5-4.5 4.5 4.5"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></span>
+          <div class="upload-text">
+            <b>点击选择数据文件，或把文件拖到这里</b>
+            <span>支持 CSV / Excel（.xlsx）/ ZIP 压缩包，单个文件</span>
+          </div>
+          <button id="pickFileBtn" class="upload-pick" type="button">选择文件</button>
+          <div class="upload-picked" id="uploadPicked">
+            <span class="upload-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span>
+            <b id="importFileName" class="file-name"></b>
+            <button id="clearImportFile" class="file-clear hidden" type="button" title="移除文件">×</button>
+            <button id="repickBtn" class="upload-repick" type="button">重新选择</button>
+          </div>
+        </div>
+        <div class="import-setup">
+          <div class="import-field">
+            <label class="import-label" for="importProfile">数据源名称</label>
+            <input id="importProfile" class="import-input" placeholder="例如：订单数据（留空则用文件名）" />
+          </div>
           <button id="analyzeBtn" class="primary">分析文件</button>
         </div>
         <div id="importResult" class="hidden">
@@ -283,6 +296,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261224k"></script>
+  <script type="module" src="./src/main.js?v=20261224l"></script>
 </body>
 </html>

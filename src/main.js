@@ -1444,8 +1444,9 @@ $('addRelationBtn').onclick = () => {
 
 function updateFileSelection() {
   const file = $('importFile').files?.[0];
-  $('importFileName').textContent = file ? file.name : '未选择文件';
+  $('importFileName').textContent = file ? file.name : '';
   $('clearImportFile').classList.toggle('hidden', !file);
+  $('uploadZone').classList.toggle('has-file', !!file);
 }
 
 function clearImportResult() {
@@ -1726,6 +1727,34 @@ $('clearImportFile').onclick = clearSelectedFile;
 $('importFile').addEventListener('change', () => {
   clearImportResult();
   updateFileSelection();
+});
+$('uploadZone').addEventListener('click', (e) => {
+  if (e.target.closest('#clearImportFile') || e.target.closest('#repickBtn')) return;
+  $('importFile').click();
+});
+['dragenter', 'dragover'].forEach(ev => {
+  $('uploadZone').addEventListener(ev, (e) => {
+    e.preventDefault();
+    $('uploadZone').classList.add('dragover');
+  });
+});
+['dragleave', 'drop'].forEach(ev => {
+  $('uploadZone').addEventListener(ev, (e) => {
+    e.preventDefault();
+    $('uploadZone').classList.remove('dragover');
+  });
+});
+$('uploadZone').addEventListener('drop', (e) => {
+  const file = e.dataTransfer?.files?.[0];
+  if (!file) return;
+  if (!/\.(csv|tsv|xlsx|zip)$/i.test(file.name)) {
+    msg('仅支持 CSV / TSV / Excel / ZIP 文件。', 'err');
+    return;
+  }
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  $('importFile').files = dt.files;
+  $('importFile').dispatchEvent(new Event('change'));
 });
 
 $('analyzeBtn').onclick = async () => {
