@@ -235,6 +235,10 @@ td.empty{color:#9ca3af;font-style:italic}
 .history-pager{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:12px}
 .history-pager button{padding:5px 12px;font-size:12.5px}
 .history-pager button:disabled{opacity:.45;cursor:not-allowed}
+.page-jump{display:flex;align-items:center;gap:5px;font-size:12.5px;color:#6b7280;white-space:nowrap}
+.page-jump input{width:52px;padding:4px 6px;border:1px solid #d1d5db;border-radius:7px;font-size:12.5px;text-align:center;outline:none}
+.page-jump input:focus{border-color:#93c5fd;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.page-jump button{padding:4px 10px;font-size:12.5px}
 .history-list{display:flex;flex-direction:column;gap:7px}
 .history-item{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:#fff;cursor:pointer}
 .history-item:hover{border-color:#c7d2fe;background:#f8faff}

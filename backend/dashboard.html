@@ -55,6 +55,10 @@
     .pager button{padding:5px 12px;font-size:12.5px;border:1px solid #d1d5db;background:#fff;border-radius:7px;cursor:pointer;color:#374151}
     .pager button:hover:not(:disabled){border-color:#93c5fd;background:#f8faff}
     .pager button:disabled{opacity:.45;cursor:not-allowed}
+    .pager .page-jump{display:flex;align-items:center;gap:5px;font-size:12.5px;color:#4b5563;white-space:nowrap}
+    .pager .page-jump input{width:52px;padding:4px 6px;border:1px solid #d1d5db;border-radius:7px;font-size:12.5px;text-align:center;outline:none}
+    .pager .page-jump input:focus{border-color:#93c5fd;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+    .pager .page-jump button{padding:4px 10px;font-size:12.5px}
     .hidden{display:none!important}
     @media (max-width:900px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}main{padding:18px}}
     @media (max-width:560px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -115,6 +119,10 @@
     <span id="pageInfo"></span>
     <button type="button" id="prevPage">上一页</button>
     <button type="button" id="nextPage">下一页</button>
+    <span class="page-jump">
+      跳至 <input id="jumpInput" type="number" min="1" inputmode="numeric" aria-label="跳转页码" /> 页
+      <button type="button" id="jumpBtn">前往</button>
+    </span>
   </div>
 </main>
 <script>
@@ -127,6 +135,7 @@ let keyword = '';
 let loading = false;
 let lastErrors = [];
 let showAllErrors = false;
+let totalPages = 1;
 
 function formatLogTime(v){
   let s=String(v||'').trim();
@@ -242,6 +251,8 @@ function renderPager(data){
   const total = Number(data.filtered_total ?? 0);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   if (page > pages) page = pages;
+  totalPages = pages;
+  document.getElementById('jumpInput').max = String(pages);
   document.getElementById('pageInfo').textContent = `第 ${page} / ${pages} 页 · 共 ${total} 条`;
   document.getElementById('resultCount').textContent = `匹配 ${total} 条`;
   document.getElementById('prevPage').disabled = page <= 1;
@@ -328,6 +339,22 @@ document.getElementById('nextPage').onclick = () => {
   page += 1;
   load().catch(showError);
 };
+function jumpPage(){
+  const input = document.getElementById('jumpInput');
+  const raw = input.value.trim();
+  const n = parseInt(raw, 10);
+  if (!raw || !Number.isFinite(n) || n < 1) {
+    input.focus();
+    return;
+  }
+  page = Math.min(Math.max(1, n), totalPages);
+  input.value = '';
+  load().catch(showError);
+}
+document.getElementById('jumpBtn').onclick = jumpPage;
+document.getElementById('jumpInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') jumpPage();
+});
 document.getElementById('errorMoreBtn').onclick = () => {
   showAllErrors = !showAllErrors;
   renderErrors();

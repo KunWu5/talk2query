@@ -1184,6 +1184,7 @@ let historyMode = 'recent';
 let historyStatus = '';
 let historyKeyword = '';
 let historyPage = 1;
+let historyPages = 1;
 
 function historyTime(ts) {
   let s = String(ts || '').trim();
@@ -1309,6 +1310,8 @@ function renderHistoryPager(data) {
   const total = Number(data.total || 0);
   const pages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
   if (historyPage > pages) historyPage = pages;
+  historyPages = pages;
+  $('historyJumpInput').max = String(pages);
   $('historyPageInfo').textContent = `第 ${historyPage} / ${pages} 页 · 共 ${total} 条`;
   $('historyCount').textContent = `共 ${total} 条`;
   $('historyPrevBtn').disabled = historyPage <= 1;
@@ -1397,6 +1400,22 @@ $('historyNextBtn').onclick = () => {
   historyPage += 1;
   loadHistory();
 };
+function jumpHistoryPage() {
+  const input = $('historyJumpInput');
+  const raw = input.value.trim();
+  const n = parseInt(raw, 10);
+  if (!raw || !Number.isFinite(n) || n < 1) {
+    msg('请输入有效的页码。', 'err');
+    return;
+  }
+  historyPage = Math.min(Math.max(1, n), historyPages);
+  input.value = '';
+  loadHistory();
+}
+$('historyJumpBtn').onclick = jumpHistoryPage;
+$('historyJumpInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') jumpHistoryPage();
+});
 
 $('selfTestBtn').onclick = async () => {
   if (busy) return;
