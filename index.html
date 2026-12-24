@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
   <title>语询 Talk2Query</title>
-  <link rel="stylesheet" href="./src/styles.css?v=20261224a" />
+  <link rel="stylesheet" href="./src/styles.css?v=20261224c" />
 </head>
 <body>
   <header>
@@ -18,27 +18,30 @@
   </header>
 
   <div class="app-shell">
-    <nav class="sidebar nav-sidebar" id="mainNav" aria-label="主导航">
-      <button class="nav-item active" data-view="workbench" type="button">工作台</button>
-      <button class="nav-item" data-view="profiles" type="button">数据源</button>
-      <button class="nav-item" data-view="import" type="button">导入数据</button>
-      <button class="nav-item" data-view="history" type="button">查询历史</button>
-      <button class="nav-item" data-view="logs" type="button">日志分析</button>
-    </nav>
+    <aside class="sidebar" id="mainNav">
+      <nav class="nav-sidebar" aria-label="主导航">
+        <button class="nav-item active" data-view="workbench" type="button">工作台</button>
+        <button class="nav-item" data-view="profiles" type="button">数据源</button>
+        <button class="nav-item" data-view="import" type="button">导入数据</button>
+        <button class="nav-item" data-view="history" type="button">查询历史</button>
+        <button class="nav-item" data-view="logs" type="button">日志分析</button>
+      </nav>
+      <div class="card pipeline-card">
+        <h2>链路状态</h2>
+        <ul class="steps" id="steps">
+          <li data-step="0"><span class="dot"></span><span>自然语言输入</span></li>
+          <li data-step="1"><span class="dot"></span><span>后端 RAG 检索</span></li>
+          <li data-step="2"><span class="dot"></span><span>拼接提示词</span></li>
+          <li data-step="3"><span class="dot"></span><span>LLM 生成 SQL</span></li>
+          <li data-step="4"><span class="dot"></span><span>SQL 校验</span></li>
+          <li data-step="5"><span class="dot"></span><span>DuckDB 执行</span></li>
+          <li data-step="6"><span class="dot"></span><span>结果 + 自然语言总结</span></li>
+        </ul>
+      </div>
+    </aside>
 
     <main class="content">
       <section id="view-workbench" class="view">
-        <div class="card pipeline-card">
-          <ul class="steps horizontal" id="steps">
-            <li data-step="0"><span class="dot"></span><span>自然语言输入</span></li>
-            <li data-step="1"><span class="dot"></span><span>RAG 检索</span></li>
-            <li data-step="2"><span class="dot"></span><span>拼接提示词</span></li>
-            <li data-step="3"><span class="dot"></span><span>生成 SQL</span></li>
-            <li data-step="4"><span class="dot"></span><span>SQL 校验</span></li>
-            <li data-step="5"><span class="dot"></span><span>DuckDB 执行</span></li>
-            <li data-step="6"><span class="dot"></span><span>结果解读</span></li>
-          </ul>
-        </div>
         <div class="workbench-grid">
           <div class="card main-card">
       <h2>提问</h2>
@@ -264,6 +267,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261224a"></script>
+  <script type="module" src="./src/main.js?v=20261224c"></script>
 </body>
 </html>
