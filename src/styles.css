@@ -105,7 +105,6 @@ code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:14px}
 #resultTable{width:100%}
 #resultTable th.num,#resultTable td.num{text-align:left;font-variant-numeric:tabular-nums}
 td.empty{color:#9ca3af;font-style:italic}
-.summary-note{border-top:1px solid #e5e7eb;margin-top:12px;padding:11px 18px;color:#9ca3af;font-size:13px}
 .summary-gap{height:8px}
 .top-btn{background:transparent;border:0;padding:0;color:#9ca3af;font-size:13px;box-shadow:none}
 .top-btn:hover,.top-btn:focus{background:transparent;border-color:transparent;color:#fff;box-shadow:none;outline:none}
@@ -321,5 +320,4 @@ td.empty{color:#9ca3af;font-style:italic}
   .hl-top{font-size:13px}
   .hl-bar{height:5px}
   .summary-notes{font-size:12.5px;padding:6px;line-height:1.6}
-  .summary-note{font-size:11.5px;padding:6px 12px}
 }
