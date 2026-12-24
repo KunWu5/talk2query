@@ -276,7 +276,7 @@ SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app -
 
 ## 页面导入数据（CSV / Excel / ZIP）
 
-首页右上角新增 **导入数据**，可以在不重启服务的情况下导入：
+左侧导航 **导入数据** 可以在不重启服务的情况下导入：
 
 - 单个 CSV / Excel：单表导入
 - ZIP：一次导入多张 CSV / Excel 表，并推断候选关系
@@ -291,7 +291,7 @@ SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app -
 5. 自动生成 `data/profiles/<name>/schema.yaml` 与 `data/profiles/<name>/data.duckdb`
 6. 当前服务立即切换到新数据源，不需要新开端口
 
-右上角 **数据源** 可以查看所有导入的 profile，切换或删除；删除当前数据源会自动回到默认 schema。  
+左侧导航 **数据源** 可以查看所有导入的 profile，切换或删除；删除当前数据源会自动回到默认 schema。  
 点 **详情** 可以查看表、字段、关系、数据质量和指标口径；**重新导入** 会用新文件覆盖同名 profile。
 
 多表导入会检查每条关系：
@@ -304,7 +304,7 @@ SCHEMA_PATH=backend/tests/fixtures/schema_orders.yaml uvicorn backend.main:app -
 
 数据源详情里的 **全量检查** 会直接扫描 DuckDB：表行数、字段空值率、唯一值、主键候选和关系覆盖率，适合导入后复核。
 
-右上角 **查询历史** 可以查看当前数据源最近 30 条查询；点击记录展开 SQL/错误详情，可重新执行、复制 SQL 或回填问题。星标可收藏，收藏列表单独查看。历史按数据源隔离，并记录耗时与执行状态。
+左侧导航 **查询历史** 可以查看当前数据源的历史记录：支持「最近查询 / 我的收藏」切换、成功/失败筛选、关键词搜索（问题 / SQL / 错误）、每页 10 条分页与输入页码跳转；点击记录展开 SQL/错误详情，可重新执行、复制 SQL 或回填问题。星标可收藏，收藏列表单独查看。历史按数据源隔离，并记录耗时与执行状态。
 
 查询结果支持 **复制结果**（制表符，可直接粘贴 Excel）和 **下载 CSV**（UTF-8 BOM，Excel 打开不乱码）。CSV 通过服务端 `/api/export` 流式导出完整结果，不受查询接口 1000 行限制；默认上限 200 万行、60 秒。结果表上方还可以打开 **图表**，按场景自动推荐柱状图、条形图、折线图、面积图、饼图、环形图、散点图、漏斗图、直方图、热力图、箱线图和组合图。
 
@@ -483,7 +483,12 @@ Tokens 来自模型接口返回的 `usage`（`prompt_tokens` / `completion_token
 
 ```text
 成本 = prompt_tokens / 1e6 × LLM_PRICE_IN + completion_tokens / 1e6 × LLM_PRICE_OUT
-单价单位：元 / 百万 Token；未配置时成本为 0
+单价单位：元 / 百万 Token；未配置时成本为 0。例如 DeepSeek V4-Flash（`deepseek-chat`）：
+
+```text
+LLM_PRICE_IN=1     # 输入，按缓存未命中价估算（缓存命中实际更低）
+LLM_PRICE_OUT=2    # 输出
+```
 ```
 
 接口未返回 `usage`（如规则版适配器）时，退回按字符数 ÷ 4 估算输入 Tokens，并在响应 `usage.estimated` 标记，仅作趋势参考。
