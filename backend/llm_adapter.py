@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 from typing import Dict, List
 
 from .env import load_env
@@ -57,6 +58,12 @@ def build_sql_prompt(question: str, docs: List[Dict[str, str]],
 class RuleBasedAdapter:
     """规则版：覆盖常见问法，保证项目零配置可运行。"""
 
+    def reset_usage(self) -> None:
+        self._usage = {"prompt_tokens": 0, "completion_tokens": 0, "estimated": True}
+
+    def get_usage(self) -> Dict[str, object]:
+        return dict(getattr(self, "_usage", {"prompt_tokens": 0, "completion_tokens": 0, "estimated": True}))
+
     def generate_sql(self, question: str, docs: List[Dict[str, str]] = None,
                      context: List[Dict[str, str]] | None = None,
                      strict: bool = False) -> str:
@@ -83,6 +90,31 @@ class OpenAICompatibleAdapter:
         self.model = os.getenv("LLM_MODEL", "gpt-4o-mini")
         trust_env = os.getenv("LLM_TRUST_ENV", "true").lower() not in ("0", "false", "no")
         self.client = httpx.Client(timeout=60, trust_env=trust_env)
+        # 每次提问会调用两次模型（SQL + 解读），这里按线程累计 usage，避免并发串号。
+        self._local = threading.local()
+
+    def reset_usage(self) -> None:
+        self._local.usage = {"prompt_tokens": 0, "completion_tokens": 0, "estimated": False}
+
+    def get_usage(self) -> Dict[str, object]:
+        usage = getattr(self._local, "usage", None)
+        if usage is None:
+            return {"prompt_tokens": 0, "completion_tokens": 0, "estimated": True}
+        return dict(usage)
+
+    def _record_usage(self, usage: Dict[str, object] | None) -> None:
+        current = getattr(self._local, "usage", None)
+        if current is None:
+            current = {"prompt_tokens": 0, "completion_tokens": 0, "estimated": False}
+            self._local.usage = current
+        prompt = (usage or {}).get("prompt_tokens")
+        completion = (usage or {}).get("completion_tokens")
+        if isinstance(prompt, int) and isinstance(completion, int):
+            current["prompt_tokens"] += prompt
+            current["completion_tokens"] += completion
+        else:
+            # 接口未返回 usage，交由上层退回字符估算
+            current["estimated"] = True
 
     def _chat(self, system: str, user: str, temperature: float = 0.2) -> str:
         resp = self.client.post(
@@ -96,7 +128,9 @@ class OpenAICompatibleAdapter:
             },
         )
         resp.raise_for_status()
-        return resp.json()["choices"][0]["message"]["content"].strip()
+        data = resp.json()
+        self._record_usage(data.get("usage"))
+        return data["choices"][0]["message"]["content"].strip()
 
     def generate_sql(self, question: str, docs: List[Dict[str, str]] = None,
                      context: List[Dict[str, str]] | None = None,

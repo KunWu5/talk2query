@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS query_logs (
   cache_hit INTEGER DEFAULT 0,
   first_token_ms INTEGER DEFAULT 0,
   tokens INTEGER DEFAULT 0,
+  prompt_tokens INTEGER DEFAULT 0,
+  completion_tokens INTEGER DEFAULT 0,
   cost REAL DEFAULT 0
 )
 """
@@ -42,6 +44,8 @@ def init_audit() -> None:
             ("cache_hit", "ALTER TABLE query_logs ADD COLUMN cache_hit INTEGER DEFAULT 0"),
             ("first_token_ms", "ALTER TABLE query_logs ADD COLUMN first_token_ms INTEGER DEFAULT 0"),
             ("tokens", "ALTER TABLE query_logs ADD COLUMN tokens INTEGER DEFAULT 0"),
+            ("prompt_tokens", "ALTER TABLE query_logs ADD COLUMN prompt_tokens INTEGER DEFAULT 0"),
+            ("completion_tokens", "ALTER TABLE query_logs ADD COLUMN completion_tokens INTEGER DEFAULT 0"),
             ("cost", "ALTER TABLE query_logs ADD COLUMN cost REAL DEFAULT 0"),
         ):
             if name not in cols:
@@ -54,15 +58,18 @@ def init_audit() -> None:
 def log_query(question: str, sql: Optional[str], status: str,
               rows: int = 0, error: str = "", profile: str = "",
               duration_ms: int = 0, cache_hit: int = 0,
-              first_token_ms: int = 0, tokens: int = 0, cost: float = 0) -> None:
+              first_token_ms: int = 0, tokens: int = 0, cost: float = 0,
+              prompt_tokens: int = 0, completion_tokens: int = 0) -> None:
     init_audit()
     con = sqlite3.connect(AUDIT_DB)
     try:
         con.execute(
             "INSERT INTO query_logs (ts,question,sql,status,rows,error,profile,duration_ms,"
-            "cache_hit,first_token_ms,tokens,cost) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            "cache_hit,first_token_ms,tokens,prompt_tokens,completion_tokens,cost) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (datetime.now(timezone.utc).isoformat(timespec="seconds"), question, sql, status,
-             rows, error, profile, duration_ms, cache_hit, first_token_ms, tokens, cost),
+             rows, error, profile, duration_ms, cache_hit, first_token_ms, tokens,
+             prompt_tokens, completion_tokens, cost),
         )
         con.commit()
     finally:
@@ -92,27 +99,29 @@ def finish_query(log_id: Optional[int], question: str, sql: Optional[str],
                  status: str, rows: int = 0, error: str = "",
                  profile: str = "", duration_ms: int = 0,
                  cache_hit: int = 0, first_token_ms: int = 0,
-                 tokens: int = 0, cost: float = 0) -> None:
+                 tokens: int = 0, cost: float = 0,
+                 prompt_tokens: int = 0, completion_tokens: int = 0) -> None:
     """更新执行前写入的记录；审计不可用时退回事后写入。"""
     if log_id is None:
         log_query(question, sql, status, rows, error, profile, duration_ms,
-                  cache_hit, first_token_ms, tokens, cost)
+                  cache_hit, first_token_ms, tokens, cost, prompt_tokens, completion_tokens)
         return
     try:
         con = sqlite3.connect(AUDIT_DB)
         try:
             con.execute(
                 "UPDATE query_logs SET sql=?,status=?,rows=?,error=?,duration_ms=?,"
-                "cache_hit=?,first_token_ms=?,tokens=?,cost=? WHERE id=?",
+                "cache_hit=?,first_token_ms=?,tokens=?,prompt_tokens=?,"
+                "completion_tokens=?,cost=? WHERE id=?",
                 (sql, status, rows, error, duration_ms, cache_hit,
-                 first_token_ms, tokens, cost, log_id),
+                 first_token_ms, tokens, prompt_tokens, completion_tokens, cost, log_id),
             )
             con.commit()
         finally:
             con.close()
     except Exception:
         log_query(question, sql, status, rows, error, profile, duration_ms,
-                  cache_hit, first_token_ms, tokens, cost)
+                  cache_hit, first_token_ms, tokens, cost, prompt_tokens, completion_tokens)
 
 
 def list_history(profile: str, limit: int = 20, favorites_only: bool = False) -> list:
@@ -179,9 +188,13 @@ def get_logs(limit: int = 50) -> dict:
         cache_hits = con.execute(
             "SELECT COUNT(*) FROM query_logs WHERE cache_hit=1"
         ).fetchone()[0]
-        token_total = con.execute(
-            "SELECT COALESCE(SUM(tokens),0) FROM query_logs"
+        prompt_total = con.execute(
+            "SELECT COALESCE(SUM(prompt_tokens),0) FROM query_logs"
         ).fetchone()[0]
+        completion_total = con.execute(
+            "SELECT COALESCE(SUM(completion_tokens),0) FROM query_logs"
+        ).fetchone()[0]
+        token_total = prompt_total + completion_total
         cost_total = con.execute(
             "SELECT COALESCE(SUM(cost),0) FROM query_logs"
         ).fetchone()[0]
@@ -204,6 +217,8 @@ def get_logs(limit: int = 50) -> dict:
                 "p95_duration_ms": p95,
                 "avg_first_token_ms": round(sum(first_tokens) / len(first_tokens), 1) if first_tokens else 0,
                 "tokens": int(token_total),
+                "prompt_tokens": int(prompt_total),
+                "completion_tokens": int(completion_total),
                 "cost": round(float(cost_total), 6),
             },
         }

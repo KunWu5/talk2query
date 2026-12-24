@@ -91,7 +91,7 @@ flowchart LR
 - **RAG 检索**：BM25 + bge-small-zh 向量召回 + RRF 融合 + bge-reranker 重排，支持 `bm25 / hybrid / hybrid_rerank` 三种模式
 - **字段存在性校验**：生成 SQL 前检查问题中的支付方式、品类、卖家、评价等概念；当前数据源缺字段时直接提示，不静默替换成其他维度
 - **流式与缓存**：`/api/ask/stream` SSE 推送阶段状态和结果；Redis 查询缓存，未配置 Redis 时自动降级为进程内 TTL 缓存
-- **可观测性**：审计记录缓存命中、首 token 延迟、总时延、token 估算和成本，`/dashboard` 展示平均/P95 时延与缓存命中率
+- **可观测性**：审计记录缓存命中、首 token 延迟、总时延、接口返回的输入/输出 Tokens 与按单价折算成本，`/dashboard` 展示平均/P95 时延、缓存命中率与 Tokens 用量
 - **结果口径来源**：结果页可展开查看本次使用的表、关键过滤条件和命中的指标/规则，数据来自本次 SQL 与 RAG 文档
 - **SQL 安全**：`sqlglot` AST 校验、表白名单、只读执行、超时与行数限制
 - **多轮追问**：保留最近 3 轮上下文，支持「只看 SP 呢」「按月拆开呢」
@@ -102,7 +102,7 @@ flowchart LR
 - **查询审计**：每次请求记录问题、SQL、状态、行数和耗时（审计日志使用独立 SQLite 文件）
 - **失败分析面板**：`/dashboard` 展示成功率、失败原因和最近查询
 - **评测**：规则适配器 60 题；Olist 严格防泄露新增 30 题（DeepSeek 29/30、Qwen-Plus 27/30）；检索 20 题；口径见「测试与评测」
-- **测试与 CI**：pytest（26 个测试）+ GitHub Actions
+- **测试与 CI**：pytest（30 个测试）+ GitHub Actions
 - **Docker**：`docker compose up --build` 一条命令启动
 
 ## 目录结构
@@ -470,13 +470,21 @@ Redis 不可用：自动降级为进程内 TTL 缓存
 
 ```text
 缓存命中率
-平均时延
-P95 时延
-token 估算
-成本估算
+平均时延 / P95 时延 / 平均首 Token
+输入 Tokens / 输出 Tokens / 总 Tokens
+调用成本
 ```
 
-成本为近似值，使用字符数估算 token；可通过 `LLM_COST_PER_1K` 配置单价。
+Tokens 来自模型接口返回的 `usage`（`prompt_tokens` / `completion_tokens`），一次提问的两次模型调用（生成 SQL + 结果解读）累加记录；缓存命中不调用模型，记为 0。
+
+成本按可配置单价折算：
+
+```text
+成本 = prompt_tokens / 1e6 × LLM_PRICE_IN + completion_tokens / 1e6 × LLM_PRICE_OUT
+单价单位：元 / 百万 Token；未配置时成本为 0
+```
+
+接口未返回 `usage`（如规则版适配器）时，退回按字符数 ÷ 4 估算输入 Tokens，并在响应 `usage.estimated` 标记，仅作趋势参考。
 
 ## 检索评测
 

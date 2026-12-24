@@ -509,14 +509,42 @@ def _cache_key(question: str, context: List[Dict[str, str]], profile: str) -> st
     return make_key(question, context, profile, sig)
 
 
-def _tokens(*texts: str) -> int:
-    # 无 tokenizer 时的保守估算；只用于成本和时延趋势，不作为账单依据。
-    return max(1, sum(len(str(t or "")) for t in texts) // 4)
+def _price(name: str) -> float:
+    try:
+        return float(os.getenv(name, "0") or 0)
+    except ValueError:
+        return 0.0
 
 
-def _cost(tokens: int) -> float:
-    per_1k = float(os.getenv("LLM_COST_PER_1K", "0") or 0)
-    return round(tokens / 1000.0 * per_1k, 6)
+def _usage_stats(*fallback_texts: str) -> Dict[str, object]:
+    """优先使用接口返回的 usage；缺失时退回字符数估算（estimated=True）。"""
+    usage: Dict[str, object] = {}
+    getter = getattr(adapter, "get_usage", None)
+    if callable(getter):
+        try:
+            usage = getter() or {}
+        except Exception:
+            usage = {}
+    prompt = int(usage.get("prompt_tokens") or 0)
+    completion = int(usage.get("completion_tokens") or 0)
+    estimated = bool(usage.get("estimated", False))
+    if prompt == 0 and completion == 0:
+        # 规则版或接口未返回 usage：按字符数 ÷ 4 估算，仅作趋势参考，不作为账单依据。
+        prompt = max(1, sum(len(str(t or "")) for t in fallback_texts) // 4)
+        estimated = True
+    tokens = prompt + completion
+    cost = round(
+        prompt / 1_000_000 * _price("LLM_PRICE_IN")
+        + completion / 1_000_000 * _price("LLM_PRICE_OUT"),
+        6,
+    )
+    return {
+        "prompt_tokens": prompt,
+        "completion_tokens": completion,
+        "tokens": tokens,
+        "cost": cost,
+        "estimated": estimated,
+    }
 
 
 def _sse(event: str, payload: Dict) -> str:
@@ -558,12 +586,15 @@ def ask(req: AskRequest) -> Dict:
     sql = None
     raw_sql = None
     try:
+        if hasattr(adapter, "reset_usage"):
+            adapter.reset_usage()
         raw_sql = adapter.generate_sql(question, docs, context, strict=req.strict_schema)
         sql = validate_sql(raw_sql)
         if req.strict_schema:
             check_strict_sql(sql)
         rows: List[Dict] = execute(sql)
         summary = adapter.generate_summary(question, sql, rows)
+        usage = _usage_stats(question, " ".join(d.get("text", "") for d in docs), sql, summary)
         payload = {
             "status": "ok",
             "question": question,
@@ -573,11 +604,15 @@ def ask(req: AskRequest) -> Dict:
             "rows": rows,
             "summary": summary,
             "source_info": build_source_info(sql, docs),
+            "usage": usage,
         }
         if not req.skip_cache:
-            cache.set(key, payload)
+            cache.set(key, {k: v for k, v in payload.items() if k != "usage"})
         finish_query(log_id, question, sql, "success", rows=len(rows),
-                     profile=profile, duration_ms=int((time.monotonic() - t0) * 1000))
+                     profile=profile, duration_ms=int((time.monotonic() - t0) * 1000),
+                     tokens=usage["tokens"], cost=usage["cost"],
+                     prompt_tokens=usage["prompt_tokens"],
+                     completion_tokens=usage["completion_tokens"])
         return payload
     except Exception as exc:
         finish_query(log_id, question, sql or raw_sql, "error", error=str(exc),
@@ -633,6 +668,8 @@ async def ask_stream(req: AskRequest):
 
             yield _sse("status", {"step": 2, "label": "拼接提示词"})
             yield _sse("status", {"step": 3, "label": "生成 SQL"})
+            if hasattr(adapter, "reset_usage"):
+                adapter.reset_usage()
             raw_sql = adapter.generate_sql(question, docs, context, strict=req.strict_schema)
 
             yield _sse("status", {"step": 4, "label": "SQL 校验"})
@@ -655,6 +692,7 @@ async def ask_stream(req: AskRequest):
                 if first_token_ms == 0:
                     first_token_ms = int((time.monotonic() - t0) * 1000)
                 yield _sse("summary_delta", {"text": chunk})
+            usage = _usage_stats(question, " ".join(d.get("text", "") for d in docs), sql, summary)
             payload = {
                 "status": "ok",
                 "question": question,
@@ -664,15 +702,16 @@ async def ask_stream(req: AskRequest):
                 "rows": rows,
                 "summary": summary,
                 "source_info": build_source_info(sql, docs),
+                "usage": usage,
                 "cached": False,
             }
-            tokens = _tokens(question, " ".join(d.get("text", "") for d in docs), sql, summary)
-            cost = _cost(tokens)
             if not req.skip_cache:
-                cache.set(key, {k: v for k, v in payload.items() if k != "cached"})
+                cache.set(key, {k: v for k, v in payload.items() if k not in ("cached", "usage")})
             finish_query(log_id, question, sql, "success", rows=len(rows),
                          profile=profile, duration_ms=int((time.monotonic() - t0) * 1000),
-                         first_token_ms=first_token_ms, tokens=tokens, cost=cost)
+                         first_token_ms=first_token_ms, tokens=usage["tokens"], cost=usage["cost"],
+                         prompt_tokens=usage["prompt_tokens"],
+                         completion_tokens=usage["completion_tokens"])
             yield _sse("result", payload)
             yield _sse("done", {"cached": False, "first_token_ms": first_token_ms})
         except Exception as exc:

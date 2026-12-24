@@ -1,9 +1,17 @@
 # -*- coding: utf-8 -*-
 import re
 
+import pytest
 from fastapi.testclient import TestClient
 
+import backend.audit as audit
 import backend.main as main
+
+
+@pytest.fixture(autouse=True)
+def isolated_audit(tmp_path, monkeypatch):
+    """测试写入独立的审计库，避免污染本地 data/query_audit.db。"""
+    monkeypatch.setattr(audit, "AUDIT_DB", tmp_path / "audit.db")
 
 
 def test_stream_event_sequence(monkeypatch):
