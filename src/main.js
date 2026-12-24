@@ -1179,7 +1179,11 @@ $('newChatBtn').onclick = () => {
 };
 
 /* ---------- 查询历史 ---------- */
+const HISTORY_PAGE_SIZE = 10;
 let historyMode = 'recent';
+let historyStatus = '';
+let historyKeyword = '';
+let historyPage = 1;
 
 function historyTime(ts) {
   let s = String(ts || '').trim();
@@ -1197,7 +1201,9 @@ function renderHistory(items) {
   if (!items.length) {
     const empty = document.createElement('div');
     empty.className = 'history-empty';
-    empty.textContent = historyMode === 'favorites' ? '还没有收藏问题。' : '还没有查询记录。';
+    empty.textContent = (historyKeyword || historyStatus)
+      ? '没有符合条件的记录。'
+      : (historyMode === 'favorites' ? '还没有收藏问题。' : '还没有查询记录。');
     box.appendChild(empty);
     return;
   }
@@ -1299,13 +1305,39 @@ function renderHistory(items) {
   });
 }
 
+function renderHistoryPager(data) {
+  const total = Number(data.total || 0);
+  const pages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
+  if (historyPage > pages) historyPage = pages;
+  $('historyPageInfo').textContent = `第 ${historyPage} / ${pages} 页 · 共 ${total} 条`;
+  $('historyCount').textContent = `共 ${total} 条`;
+  $('historyPrevBtn').disabled = historyPage <= 1;
+  $('historyNextBtn').disabled = historyPage >= pages;
+}
+
+function syncHistoryFilterUi() {
+  document.querySelectorAll('#historyStatusTabs button').forEach(btn => {
+    btn.classList.toggle('active', (btn.dataset.status || '') === historyStatus);
+  });
+  $('historyClearBtn').classList.toggle('hidden', !historyStatus && !historyKeyword);
+}
+
 async function loadHistory() {
   const box = $('historyList');
   box.innerHTML = '<div class="history-empty">加载中…</div>';
   try {
-    const data = await request(`/api/history?limit=30&favorites=${historyMode === 'favorites'}`);
+    const qs = new URLSearchParams({
+      limit: String(HISTORY_PAGE_SIZE),
+      offset: String((historyPage - 1) * HISTORY_PAGE_SIZE),
+      favorites: String(historyMode === 'favorites')
+    });
+    if (historyStatus) qs.set('status', historyStatus);
+    if (historyKeyword) qs.set('q', historyKeyword);
+    const data = await request(`/api/history?${qs.toString()}`);
     if (data.status !== 'ok') throw new Error(data.error || '加载失败');
     renderHistory(data.history || []);
+    renderHistoryPager(data);
+    syncHistoryFilterUi();
   } catch (e) {
     box.innerHTML = `<div class="msg err">${escapeHtml(e.message)}</div>`;
   }
@@ -1313,8 +1345,16 @@ async function loadHistory() {
 
 function setHistoryMode(mode) {
   historyMode = mode;
+  historyPage = 1;
   $('historyRecentTab').classList.toggle('active', mode === 'recent');
   $('historyFavTab').classList.toggle('active', mode === 'favorites');
+  loadHistory();
+}
+
+function runHistorySearch() {
+  historyKeyword = $('historySearchInput').value.trim();
+  historyPage = 1;
+  syncHistoryFilterUi();
   loadHistory();
 }
 
@@ -1328,6 +1368,35 @@ function closeHistory() {
 
 $('historyRecentTab').onclick = () => setHistoryMode('recent');
 $('historyFavTab').onclick = () => setHistoryMode('favorites');
+$('historyStatusTabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-status]');
+  if (!btn) return;
+  historyStatus = btn.dataset.status || '';
+  historyPage = 1;
+  syncHistoryFilterUi();
+  loadHistory();
+});
+$('historySearchBtn').onclick = runHistorySearch;
+$('historySearchInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') runHistorySearch();
+});
+$('historyClearBtn').onclick = () => {
+  historyStatus = '';
+  historyKeyword = '';
+  historyPage = 1;
+  $('historySearchInput').value = '';
+  syncHistoryFilterUi();
+  loadHistory();
+};
+$('historyPrevBtn').onclick = () => {
+  if (historyPage <= 1) return;
+  historyPage -= 1;
+  loadHistory();
+};
+$('historyNextBtn').onclick = () => {
+  historyPage += 1;
+  loadHistory();
+};
 
 $('selfTestBtn').onclick = async () => {
   if (busy) return;

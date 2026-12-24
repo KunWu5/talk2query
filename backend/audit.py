@@ -142,6 +142,46 @@ def list_history(profile: str, limit: int = 20, favorites_only: bool = False) ->
         con.close()
 
 
+def _history_filters(profile: str, favorites_only: bool, status: str, q: str):
+    where = ["profile=?"]
+    params: list = [profile]
+    if favorites_only:
+        where.append("favorite=1")
+    st = (status or "").strip().lower()
+    if st in ("success", "error"):
+        where.append("status=?")
+        params.append(st)
+    kw = (q or "").strip()
+    if kw:
+        like = f"%{kw}%"
+        where.append("(question LIKE ? OR COALESCE(sql,'') LIKE ? OR COALESCE(error,'') LIKE ?)")
+        params.extend([like, like, like])
+    return " AND ".join(where), params
+
+
+def history_page(profile: str, limit: int = 10, offset: int = 0,
+                 favorites_only: bool = False, status: str = "", q: str = "") -> dict:
+    """按 profile 查询历史，支持收藏、状态、关键词筛选与分页。"""
+    init_audit()
+    con = sqlite3.connect(AUDIT_DB)
+    con.row_factory = sqlite3.Row
+    try:
+        where_sql, params = _history_filters(profile, favorites_only, status, q)
+        total = con.execute(
+            f"SELECT COUNT(*) FROM query_logs WHERE {where_sql}", params
+        ).fetchone()[0]
+        lim = max(1, min(int(limit or 10), 100))
+        off = max(0, int(offset or 0))
+        rows = con.execute(
+            "SELECT id, ts, question, sql, status, rows, error, duration_ms, favorite "
+            f"FROM query_logs WHERE {where_sql} ORDER BY id DESC LIMIT ? OFFSET ?",
+            (*params, lim, off),
+        ).fetchall()
+        return {"items": [dict(r) for r in rows], "total": int(total), "limit": lim, "offset": off}
+    finally:
+        con.close()
+
+
 def set_favorite(log_id: int, favorite: bool, profile: str) -> bool:
     init_audit()
     con = sqlite3.connect(AUDIT_DB)

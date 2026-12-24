@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
   <title>语询 Talk2Query</title>
-  <link rel="stylesheet" href="./src/styles.css?v=20261224m" />
+  <link rel="stylesheet" href="./src/styles.css?v=20261224n" />
 </head>
 <body>
   <div class="app-shell">
@@ -223,11 +223,29 @@
       <section id="view-history" class="view hidden">
         <div class="import-panel view-panel history-panel">
       <div class="import-body">
-        <div class="history-tabs">
-          <button id="historyRecentTab" class="active">最近查询</button>
-          <button id="historyFavTab">我的收藏</button>
+        <div class="history-toolbar">
+          <div class="history-tabs">
+            <button id="historyRecentTab" class="active">最近查询</button>
+            <button id="historyFavTab">我的收藏</button>
+          </div>
+          <div class="history-status-tabs" id="historyStatusTabs">
+            <button type="button" data-status="" class="active">全部</button>
+            <button type="button" data-status="success">成功</button>
+            <button type="button" data-status="error">失败</button>
+          </div>
+          <div class="history-search">
+            <input id="historySearchInput" placeholder="搜索问题或 SQL 关键词，回车确认" />
+            <button id="historySearchBtn" type="button">搜索</button>
+            <button id="historyClearBtn" type="button" class="history-clear hidden">清除</button>
+          </div>
+          <span id="historyCount" class="profile-meta"></span>
         </div>
         <div id="historyList" class="history-list"></div>
+        <div class="history-pager">
+          <span id="historyPageInfo" class="profile-meta"></span>
+          <button id="historyPrevBtn" type="button">上一页</button>
+          <button id="historyNextBtn" type="button">下一页</button>
+        </div>
           </div>
         </div>
       </section>
@@ -296,6 +314,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261224m"></script>
+  <script type="module" src="./src/main.js?v=20261224n"></script>
 </body>
 </html>

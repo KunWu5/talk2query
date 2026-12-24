@@ -219,9 +219,22 @@ td.empty{color:#9ca3af;font-style:italic}
 .detail-list{margin:0;padding-left:18px;font-size:12.5px;color:#4b5563;line-height:1.65}
 .detail-list li{margin:2px 0}
 .history-panel{width:min(760px,100%)}
-.history-tabs{display:flex;gap:6px;margin-bottom:12px}
+.history-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.history-tabs{display:flex;gap:6px;margin-bottom:0}
 .history-tabs button{padding:6px 12px;font-size:12.5px;border-radius:999px;background:#fff;color:#6b7280}
 .history-tabs button.active{background:#111827;color:#fff;border-color:#111827}
+.history-status-tabs{display:flex;gap:2px;background:#eef2f7;border-radius:8px;padding:3px}
+.history-status-tabs button{border:0;background:transparent;padding:5px 10px;font-size:12.5px;color:#6b7280;border-radius:6px;line-height:1.4}
+.history-status-tabs button.active{background:#111827;color:#fff;font-weight:600}
+.history-search{display:flex;align-items:center;gap:6px;flex:1;min-width:220px}
+.history-search input{flex:1;min-width:150px;max-width:320px;border:1px solid #d1d5db;border-radius:8px;padding:6px 10px;font-size:13px;outline:none}
+.history-search input:focus{border-color:#93c5fd;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.history-search button{padding:6px 12px;font-size:12.5px}
+.history-clear{border:0;background:transparent;color:var(--blue2);font-size:12.5px;padding:4px 6px}
+.history-clear:hover{background:transparent;text-decoration:underline}
+.history-pager{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:12px}
+.history-pager button{padding:5px 12px;font-size:12.5px}
+.history-pager button:disabled{opacity:.45;cursor:not-allowed}
 .history-list{display:flex;flex-direction:column;gap:7px}
 .history-item{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:#fff;cursor:pointer}
 .history-item:hover{border-color:#c7d2fe;background:#f8faff}

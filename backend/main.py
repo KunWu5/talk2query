@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .audit import (
-    finish_query, get_logs, init_audit, list_history, set_favorite, start_query,
+    finish_query, get_logs, history_page, init_audit, list_history, set_favorite, start_query,
 )
 from .build_db import build as build_database
 from .cache import cache, make_key
@@ -147,14 +147,21 @@ def api_logs(limit: int = 50, offset: int = 0, status: str = "", q: str = "") ->
 
 
 @app.get("/api/history")
-def api_history(limit: int = 20, favorites: bool = False) -> Dict:
+def api_history(limit: int = 10, favorites: bool = False, offset: int = 0,
+                status: str = "", q: str = "") -> Dict:
     profile = get_active() or ""
     if not profile:
-        return {"status": "ok", "profile": "", "history": []}
+        return {"status": "ok", "profile": "", "history": [], "total": 0,
+                "limit": limit, "offset": offset}
+    page = history_page(profile, limit=limit, offset=offset,
+                        favorites_only=favorites, status=status, q=q)
     return {
         "status": "ok",
         "profile": profile,
-        "history": list_history(profile, limit, favorites_only=favorites),
+        "history": page["items"],
+        "total": page["total"],
+        "limit": page["limit"],
+        "offset": page["offset"],
     }
 
 
